@@ -1,0 +1,24 @@
+# Weekly version updates (UAMS-Web/uams-iframe-resizer#1). Dependabot alerts and security updates are
+# enabled at the organization level and do not depend on this file; this file adds the routine updates.
+#
+# One entry per package ecosystem the repository carries. Only github-actions is here because the
+# repository has no package.json and no composer.json yet. The ticket that adds each manifest
+# (UAMS-Web/uams-iframe-resizer#3 for npm, #6 for Composer) adds its entry, with the grouping below.
+# Minor and patch updates are grouped, so a week produces a few pull requests; a major update stays
+# in a pull request of its own.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: main
+    schedule:
+      interval: weekly
+    # The synced template owns the pr-body-checks.yml pin, and the Synced files check refuses a
+    # Dependabot bump to it. The pin moves through the sync. The ci.yml pin is not ignored.
+    ignore:
+      - dependency-name: "UAMS-Web/uams-ci-workflows/.github/workflows/pr-body-checks.yml"
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch

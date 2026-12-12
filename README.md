@@ -86,7 +86,7 @@ The form's own content security policy must allow the script (`script-src`). The
 
 **A page sized from the viewport climbs.** A `height: 100%` wrapper inside a body with a margin, or a resize handler that sets a height from `innerHeight`, gets taller each time the frame does, and the frame grows to the parent's `maxHeight`. The script does not detect this yet ([#19](https://github.com/UAMS-Web/uams-iframe-resizer/issues/19)).
 
-**Cost.** Each batch of changes is measured once, in the next animation frame, or by a 100ms timer where the browser holds animation frames back, as it does for a cross-origin frame off the screen. The browser delays timers in such a frame too, so a change there can take most of a second to be reported. There is no polling. On a page of 20,000 elements, on one Windows machine, a change's height reached the parent in under 200ms; see the [harness results](tests/harness/RESULTS.md). A form on the same site as its host, such as two subdomains of one domain, shares the host's browser process, and on that large page the frame took about 220 to 350ms, from run to run, to be redrawn at the new height.
+**Cost.** Each batch of changes is measured once, in the next animation frame, or by a 100ms timer where the browser holds animation frames back, as it does for a cross-origin frame off the screen. The browser delays timers in such a frame too, so a change there can take about a second to be reported. There is no polling. On a page of 20,000 elements, on one Windows machine, a change's height reached the parent in under 200ms; see the [harness results](tests/harness/RESULTS.md). A form on the same site as its host, such as two subdomains of one domain, shares the host's browser process, and on that large page the frame took about 220 to 350ms, from run to run, to be redrawn at the new height.
 
 **At the first load** a host can see the state go from `answered` back to `pending` and to `answered` again, when the script answers before the frame has finished loading. A host that shows its fallback link only for `no-answer` is not affected.
 
@@ -104,10 +104,14 @@ uamsIframeResize(frame, 'https://forms.example.org', { nativeSizing: true })
 | The form's page | Carries `<meta name="responsive-embedded-sizing" content="allow-origins=https://www.example.org">` in the HTML it loads with. The meta tag does nothing without `allow-origins`. |
 | Changes after load | The page calls `window.requestResize()` after each one. Without the call, the frame keeps the height the page loaded at. |
 | A page that did not opt in | The frame keeps its starting height and reports `no-answer`. |
-| A content height of exactly 150px | Read as not opted in, because it is the height the browser gives a frame that is not sized. The frame keeps its starting height. |
-| A page that also runs the child script | The child script takes over with its first height, and native sizing stays off until the frame loads another page. The script needs no `requestResize()` calls. |
+| A content height of exactly 150px at load | Read as not opted in, because it is the height the browser gives a frame that is not sized. The frame keeps its starting height. |
+| When it is tried | At once and again for up to 30 seconds after each load, and when the frame's own size changes. A page that renders its form later than that stays at the starting height. |
+| A hidden frame | Tried once it is shown. A form whose page was not laid out while it was hidden keeps its starting height until it calls `requestResize()`, and is picked up only within those 30 seconds or when the frame's size changes. The same goes for a sized form that changed while hidden, whose state stays `answered`. |
+| Moving to a page that did not opt in | The frame shows 150px while that page loads, and takes its starting height back once it has. |
+| A frame whose height the host's layout decides | A frame stretched in a flex row or a grid is not sized, and reports `no-answer`. |
+| A page that also runs the child script | The child script takes over with its first height, and native sizing stays off until the frame's next `load` event, which for a script that answers early is the same page's. The script needs no `requestResize()` calls. |
 | A same-origin frame | Measured by the parent, as without the option. |
-| What it sets on the frame | `height: auto`, `frame-sizing: content-height` and, unless the host has a lower one, `max-height`. All are taken off on `destroy()`. |
+| What it sets on the frame | `height: auto`, `frame-sizing: content-height` and `max-height`, which is left alone where the host has a lower one or one that is not a length, such as a percentage. All are taken off on `destroy()`. |
 
 ## How the height is measured
 

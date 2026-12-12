@@ -135,7 +135,13 @@ function l(e, t, n) {
 	return o.set(e, N), u.addEventListener("message", M), e.addEventListener("load", j), A(), k(), N;
 }
 // src/native-sizing.js
-var u = [100, 1e3];
+var u = [
+	100,
+	1e3,
+	3e3,
+	1e4,
+	3e4
+];
 function d(e) {
 	return !!e.CSS?.supports?.("frame-sizing", "content-height");
 }
@@ -156,53 +162,59 @@ var p = {
 	attach(e) {
 		let { frame: t, maxHeight: r } = e, i = t.ownerDocument.defaultView;
 		if (!d(i)) return n.attach(e);
-		let a = !1, o = null, c = 0, l = [], p = null;
-		function m() {
-			o?.(), o = null;
+		let a = !1, o = null, c = [], l = null;
+		function p() {
+			for (let e of c.splice(0)) i.clearTimeout(e);
+		}
+		function m(e) {
+			p();
+			for (let t of e) c.push(i.setTimeout(_, t));
 		}
 		function h() {
-			for (let e of l.splice(0)) i.clearTimeout(e);
-			for (let e of u) l.push(i.setTimeout(g, e));
+			o?.(), o = null;
 		}
-		function g() {
-			if (a || o) return;
-			let n = f(t, { height: "auto" });
-			c = t.offsetHeight, n(), n = f(t, {
+		function g(e) {
+			let n = f(t, e), r = t.offsetHeight;
+			return n(), r;
+		}
+		function _() {
+			if (a || o || !t.offsetWidth) return;
+			let n = {
 				height: "auto",
+				"margin-bottom": `${t.offsetHeight + (parseFloat(i.getComputedStyle(t).marginBottom) || 0)}px`
+			}, c = g(n), l = g({
+				...n,
 				"frame-sizing": "content-height"
 			});
-			let l = t.offsetHeight !== c;
-			if (n(), !l || (e.answer(), a)) return;
+			if (!l || l === c || (e.answer(), a)) return;
 			let u = {
 				height: "auto",
 				"frame-sizing": "content-height"
 			}, d = r + s(t), p = i.getComputedStyle(t).maxHeight;
-			p.endsWith("px") && parseFloat(p) <= d || (u["max-height"] = `${Math.ceil(d)}px`), o = f(t, u);
+			(!p || p === "none" || p.endsWith("px") && parseFloat(p) > d) && (u["max-height"] = `${Math.ceil(d)}px`), o = f(t, u);
 		}
-		function _() {
-			if (!a) {
-				a = !0;
-				for (let e of l.splice(0)) i.clearTimeout(e);
-				p?.disconnect(), m();
-			}
+		function v() {
+			a || (a = !0, p(), l?.disconnect(), h());
 		}
-		i.ResizeObserver && (p = new i.ResizeObserver(() => {
-			o ? t.offsetHeight === c && (m(), h()) : g();
-		}), p.observe(t));
-		let v = n.attach({
+		i.ResizeObserver && (l = new i.ResizeObserver(() => {
+			i.setTimeout(() => {
+				a || (o ? t.offsetWidth && !t.offsetHeight && (h(), m(u)) : _());
+			});
+		}), l.observe(t));
+		let y = n.attach({
 			...e,
 			size(t) {
-				_(), e.size(t);
+				v(), e.size(t);
 			},
 			answer() {
-				_(), e.answer();
+				v(), e.answer();
 			}
 		});
-		return g(), a || h(), {
+		return i.queueMicrotask(_), m(u), {
 			detach() {
-				_(), v?.detach();
+				v(), y?.detach();
 			},
-			message: (e) => v?.message?.(e)
+			message: (e) => y?.message?.(e)
 		};
 	}
 };

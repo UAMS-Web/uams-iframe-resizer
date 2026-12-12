@@ -4,16 +4,17 @@
  *
  * The page cannot be asked whether it opted in. A page that did not leaves the frame at the browser's default
  * height, so the styles are kept only when they give the frame another height. The trial is made and undone in
- * one task, so nothing is painted.
+ * one task, so nothing is painted, and the frame's margin holds its place so that the host page is never
+ * shorter meanwhile and keeps its scroll position. Once kept, the styles stay until the frame's next load.
  */
 import { childProtocol } from './child-protocol.js'
 import { boxExtra } from './core.js'
 
 /**
- * When to try again, in milliseconds after attaching: a frame still loading, or one whose height has not yet
- * reached the parent, shows the default at first.
+ * When to try again, in milliseconds after attaching: a frame still loading, one whose height has not yet
+ * reached the parent, and one whose page renders after it loads all show the default at first.
  */
-export const RETRIES = [100, 1000]
+export const RETRIES = [100, 1000, 3000, 10000, 30000]
 
 /** @param {Window} view */
 export function supportsNativeSizing(view) {
@@ -54,32 +55,43 @@ export const nativeSizing = {
     let stopped = false
     /** @type {(() => void) | null} */
     let release = null
-    /** The frame's height when nothing inside it has a say. */
-    let unsized = 0
     /** @type {number[]} */
     const timers = []
     /** @type {ResizeObserver | null} */
     let observer = null
+
+    function cancel() {
+      for (const timer of timers.splice(0)) view.clearTimeout(timer)
+    }
+
+    /** @param {number[]} delays */
+    function schedule(delays) {
+      cancel()
+      for (const delay of delays) timers.push(view.setTimeout(engage, delay))
+    }
 
     function disengage() {
       release?.()
       release = null
     }
 
-    function retry() {
-      for (const timer of timers.splice(0)) view.clearTimeout(timer)
-      for (const delay of RETRIES) timers.push(view.setTimeout(engage, delay))
+    /** The frame's height under these styles, which are taken off again. */
+    function trial(/** @type {Record<string, string>} */ styles) {
+      const undo = override(frame, styles)
+      const height = frame.offsetHeight
+      undo()
+      return height
     }
 
     function engage() {
-      if (stopped || release) return
-      let undo = override(frame, { height: 'auto' })
-      unsized = frame.offsetHeight
-      undo()
-      undo = override(frame, { height: 'auto', 'frame-sizing': 'content-height' })
-      const taken = frame.offsetHeight !== unsized
-      undo()
-      if (!taken) return
+      // A frame that takes no room has no height to read.
+      if (stopped || release || !frame.offsetWidth) return
+      const room = frame.offsetHeight + (parseFloat(view.getComputedStyle(frame).marginBottom) || 0)
+      const held = { height: 'auto', 'margin-bottom': `${room}px` }
+      const unsized = trial(held)
+      const sized = trial({ ...held, 'frame-sizing': 'content-height' })
+      // A page that has not been laid out reports no height at all, which is not an answer.
+      if (!sized || sized === unsized) return
       // Marks the frame answered, and takes off a height set for an earlier page. The host is told here, and
       // may tear everything down.
       context.answer()
@@ -87,29 +99,35 @@ export const nativeSizing = {
       /** @type {Record<string, string>} */
       const styles = { height: 'auto', 'frame-sizing': 'content-height' }
       const limit = maxHeight + boxExtra(frame)
-      // A lower limit of the host's own stays.
+      // A limit of the host's own stays, unless it is a length above this one.
       const own = view.getComputedStyle(frame).maxHeight
-      if (!(own.endsWith('px') && parseFloat(own) <= limit)) styles['max-height'] = `${Math.ceil(limit)}px`
+      if (!own || own === 'none' || (own.endsWith('px') && parseFloat(own) > limit)) {
+        styles['max-height'] = `${Math.ceil(limit)}px`
+      }
       release = override(frame, styles)
     }
 
     function stop() {
       if (stopped) return
       stopped = true
-      for (const timer of timers.splice(0)) view.clearTimeout(timer)
+      cancel()
       observer?.disconnect()
       disengage()
     }
 
-    // A frame that was hidden is tried once it takes room. One that has fallen back to the default height, as
-    // when it moves to a page that did not opt in, is let go before the browser paints it that short.
+    // A frame that was hidden is tried once it takes room. One that was sized and comes back with a page not
+    // yet laid out shows nothing, and is given its starting height until there is a height to read. Both wait
+    // for their own task: an observer that resizes what it observes is reported to the page as an error.
     if (view.ResizeObserver) {
       observer = new view.ResizeObserver(() => {
-        if (!release) engage()
-        else if (frame.offsetHeight === unsized) {
-          disengage()
-          retry()
-        }
+        view.setTimeout(() => {
+          if (stopped) return
+          if (!release) engage()
+          else if (frame.offsetWidth && !frame.offsetHeight) {
+            disengage()
+            schedule(RETRIES)
+          }
+        })
       })
       observer.observe(frame)
     }
@@ -127,8 +145,10 @@ export const nativeSizing = {
       },
     })
 
-    engage()
-    if (!stopped) retry()
+    // After the core holds what this returns: a host told of an answer may tear down or start again, and the
+    // child script must then hear the goodbye before the new hello.
+    view.queueMicrotask(engage)
+    schedule(RETRIES)
 
     return {
       detach() {

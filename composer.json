@@ -1,0 +1,25 @@
+{
+    "name": "uams-web/uams-iframe-resizer",
+    "description": "Sizes an iframe to its content. A parent-side script, shipped built under dist/, for Composer-managed sites.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": [
+        "iframe",
+        "resize",
+        "postmessage",
+        "statamic",
+        "wordpress"
+    ],
+    "homepage": "https://github.com/UAMS-Web/uams-iframe-resizer",
+    "authors": [
+        {
+            "name": "UAMS Web Services"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/UAMS-Web/uams-iframe-resizer/issues",
+        "source": "https://github.com/UAMS-Web/uams-iframe-resizer"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

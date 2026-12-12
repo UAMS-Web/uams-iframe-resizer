@@ -15,6 +15,11 @@ name: CI
 #   synced-files   every file the sync manages matches .claude/sync-manifest.jsonc, and each workflow copy
 #                  matches its template (check-synced-files.mjs, check-workflow-copies.mjs).
 #   no-emoji       no emoji in tracked text (check-no-emoji.mjs).
+#   composer-validate  `composer validate --strict` on composer.json (UAMS-Web/uams-iframe-resizer#6).
+#   package-archive    what `git archive HEAD` holds: dist/, composer.json, the license and the README, and none
+#                      of the source or tests (tests/archive.test.mjs).
+#   dist-fresh         the committed dist/ matches a fresh build. It runs its build only once a package.json
+#                      exists, and says so in the log until then, so a tag cannot carry stale files.
 # Left out, with the reason: the PHP jobs above, `aggregate-needs` (its script ships in the `code-quality`
 # skill, which the `core` profile does not deliver), and spell-check (no package.json yet, see the sync
 # manifest notes).
@@ -58,9 +63,58 @@ jobs:
           node-version: '22'
       - run: node .claude/skills/writing-comments/scripts/check-no-emoji.mjs
 
+  composer-validate:
+    name: Composer validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --strict
+
+  package-archive:
+    name: Package archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs
+
+  dist-fresh:
+    name: Dist is fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Rebuild dist and compare
+        shell: bash
+        run: |
+          if [ ! -f package.json ]; then
+            echo "No package.json yet, so there is no build to compare dist/ against (UAMS-Web/uams-iframe-resizer#3)."
+            if [ -d dist ]; then echo "::error::dist/ is committed with no build to produce it"; exit 1; fi
+            exit 0
+          fi
+          npm ci
+          npm run build
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            git status --porcelain -- dist
+            echo "::error::dist/ differs from a fresh build; run npm run build and commit dist/"
+            exit 1
+          fi
+
   ci:
     name: CI
-    needs: [synced-files, no-emoji]
+    needs: [synced-files, no-emoji, composer-validate, package-archive, dist-fresh]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

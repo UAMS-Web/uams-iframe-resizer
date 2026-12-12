@@ -1,0 +1,29 @@
+# Pin working-tree and committed text to LF, so a checkout does not follow the machine's
+# `core.autocrlf`. A committed `eol=lf` outranks it. Keep this line first.
+* text=auto eol=lf
+
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+
+# The installed archive (`git archive`, which Packagist installs from) carries dist/, composer.json,
+# the license and the README, and none of the source, tests or tooling.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.github/ export-ignore
+/.claude/ export-ignore
+/.agents/ export-ignore
+/.cursor/ export-ignore
+/AGENTS.md export-ignore
+/CONTRIBUTING.md export-ignore
+/src/ export-ignore
+/tests/ export-ignore
+/scripts/ export-ignore
+/docs/ export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/tsconfig.json export-ignore
+/vite.config.js export-ignore
+/vitest.config.js export-ignore

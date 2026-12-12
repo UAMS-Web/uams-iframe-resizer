@@ -7,7 +7,7 @@ npm run build
 npm run harness
 ```
 
-The command rewrites [`RESULTS.md`](RESULTS.md) and exits non-zero when the control (a form that refuses framing) does not fail the "frame sized" check. `BROWSER_PATH` picks a browser and `npm run harness -- --headed` shows it. It has been run headless on Windows only, and CI does not run it; `npm test` covers its pass and fail decisions.
+The command rewrites [`RESULTS.md`](RESULTS.md) and exits non-zero when its controls do not hold: a form that refuses framing must fail the "frame sized" check, and one that allows it must pass. `BROWSER_PATH` picks a browser and `npm run harness -- --headed` shows it. It has been run headless on Windows only, and CI does not run it; `npm test` covers its pass and fail decisions.
 
 Each switch is crossed with the switches it can interact with, not with every other one:
 
@@ -35,9 +35,9 @@ Measured in Google Chrome 158, headless, on Windows 11, on the date in `RESULTS.
 
 **Does a form that grows after load follow without `requestResize()`?** No. A page grown by 300px stayed at its first height, and a page that appended rows on a timer was held at 100px of 700px. With `requestResize()` the frame followed by the next 16ms reading.
 
-**How long does a change take to reach the frame, and what does it cost?** See the cost table. On the large page the resizer's measurement took about 25ms, and a change reached the frame in about 135ms with the resizer and about 30ms with native sizing. On the small page both took under 10ms. The cost a child script adds to the form's page is not measured, because there is no child script.
+**How long does a change take to reach the frame, and what does it cost?** See the cost table. On the large page the resizer's measurement, including the layout it forces, took about 60ms. A change was rendered at the frame's new height after about 120 to 150ms with the resizer and about 70 to 80ms with native sizing, and on the small page both took under 15ms. These are same-origin frames, and the figures moved by some milliseconds between runs. The cost a child script adds to the form's page is not measured, because there is no child script.
 
-The budget for #14, set from these figures on this machine: one measurement within 50ms, and a change at the parent within 250ms on the large page and 50ms on the small one.
+The budget for #14, set from these figures on this machine: one measurement within 100ms, and a change rendered at the parent within 250ms on the large page and 50ms on the small one.
 
 **Which layouts defeat which simple height readings?** See the readings table, where "wrong" means a reading that was off in a 150px or a 2000px frame.
 
@@ -52,8 +52,8 @@ Browser zoom is not measured; the zoom fixture uses CSS `zoom`.
 
 ## Multi-step forms
 
-Both kinds of two-step form were sized at each step, Next and Back, by the resizer and by native sizing. The frame's top did not move relative to the parent's viewport at any step, including the step back from the tall page, which leaves the reader where the tall step ended.
+Both kinds of two-step form were sized at each step, Next and Back, by the resizer and by native sizing, with one change of height per step. Sizing did not scroll the parent: the frame's top stayed where it was, including on the step back from the tall page, which leaves the reader where the tall step ended. Nothing was clicked or focused inside the frame, so what a reader's own click does to the scroll position is not measured.
 
 ## Pages sized from the viewport
 
-The resizer grew the `viewport-wrapper` and `viewport-handler` fixtures past the height they need, and native sizing did not. Making the frame 100px taller and measuring again at once showed 100px of growth for the two pages sized by CSS, none for the page sized by a resize handler, and none for any other layout fixture. The decision on detection is #19.
+Both kinds of sizing can climb. The resizer grew the `viewport-wrapper` and `viewport-handler` fixtures without settling within 10s. Native sizing settled the wrapper 8px short, and climbed with the handler page, which calls `requestResize()` after it changes. Making the frame 100px taller and measuring again at once showed 100px of growth for the two pages sized by CSS, none for the page sized by a resize handler, and none for any other layout fixture. The decision on detection is #19.

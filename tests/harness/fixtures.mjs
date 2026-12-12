@@ -1,5 +1,6 @@
 // The form pages the harness frames. Every page is built from fixed pixel heights, so the height it needs
-// is known from its markup and not read back through the code under test.
+// is known from its markup and not read back through the code under test. `needed` is the smallest frame height
+// at which the whole page fits.
 
 const page = ({ head = '', style = '', body }) =>
   `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}button{display:block;height:20px}` +
@@ -33,12 +34,15 @@ export const LAYOUTS = {
     style: 'html,body{height:100%}body{margin:8px}',
     body: `<div style="height:100%;min-height:384px"></div>`,
   },
+  // Its height is always 16px more than the frame's, so no height fits it. It asks for a native resize
+  // after each change, as a page that cooperates would.
   'viewport-handler': {
-    needed: 400,
+    needed: null,
     viewport: true,
     body:
       block(400, '', 'w') +
-      `<script>addEventListener('resize',()=>setTimeout(()=>{w.style.height=Math.max(400,innerHeight+16)+'px'},100))</script>`,
+      `<script>addEventListener('resize',()=>setTimeout(()=>{w.style.height=Math.max(400,innerHeight+16)+'px';` +
+      `if('requestResize' in window)window.requestResize()},100))</script>`,
   },
 }
 

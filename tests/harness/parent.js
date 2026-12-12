@@ -3,30 +3,39 @@
 import { resize } from '/dist/uams-iframe-resizer.esm.js'
 import { measureHeight } from '/src/measure.js'
 import { LAYOUTS, STEPS } from '/harness/fixtures.mjs'
+import { shift } from '/harness/evaluate.mjs'
 
 const { formOrigin } = await (await fetch('/harness/config')).json()
 const native = CSS.supports('frame-sizing', 'content-height')
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const stage = document.getElementById('stage')
 
-/** Waits until the frame has kept one height for `quiet` ms, and says when it last changed. */
-async function settle(frame, from = frame.getBoundingClientRect().height, { quiet = 700, limit = 10000 } = {}) {
+/**
+ * Records every height the frame is rendered at. A `ResizeObserver` reports after layout and before paint,
+ * so a height that lasts one frame is recorded too.
+ */
+function record(frame) {
+  const rendered = [{ at: performance.now(), height: frame.getBoundingClientRect().height }]
+  const observer = new ResizeObserver(() => {
+    const height = frame.getBoundingClientRect().height
+    if (height !== rendered.at(-1).height) rendered.push({ at: performance.now(), height })
+  })
+  observer.observe(frame)
+  return { rendered, stop: () => observer.disconnect() }
+}
+
+/** Waits until the frame has kept one height for `quiet` ms, and says what it did since `since`. */
+async function settle(recording, since, { quiet = 700, limit = 10000 } = {}) {
   const start = performance.now()
-  let height = from
-  let changedAt = start
-  let changes = 0
-  let moved = 0
+  let settled = false
   while (performance.now() - start < limit) {
     await sleep(16)
-    const next = frame.getBoundingClientRect().height
-    if (next !== height) {
-      moved += Math.abs(next - height)
-      changes += 1
-      height = next
-      changedAt = performance.now()
-    } else if (performance.now() - changedAt >= quiet) break
+    if (performance.now() - Math.max(start, recording.rendered.at(-1).at) >= quiet) {
+      settled = true
+      break
+    }
   }
-  return { height: Math.round(height), changedAt, ms: Math.round(changedAt - start), changes, moved: Math.round(moved) }
+  return { settled, height: Math.round(recording.rendered.at(-1).height), ...shift(recording.rendered, since) }
 }
 
 const loaded = (frame) => new Promise((done) => frame.addEventListener('load', done, { once: true }))
@@ -60,7 +69,7 @@ async function frameForm({ sizing, origin, query }) {
     stage.prepend(above)
     below.style.height = '1000px'
   }
-  const initial = frame.getBoundingClientRect().height
+  const recording = record(frame)
 
   const states = []
   let handle
@@ -80,7 +89,7 @@ async function frameForm({ sizing, origin, query }) {
   }
   await load
   if (sizing === 'native+script') frame.style.height = '250px'
-  return { frame, handle, states, started, initial }
+  return { frame, handle, states, started, recording }
 }
 
 /** A frame the browser refused to show answers nothing, so no message and no readable document. */
@@ -105,18 +114,14 @@ const origins = () => ({ same: location.origin, cross: formOrigin })
 
 async function run(scenario) {
   const origin = origins()[scenario.origin]
-  const { frame, handle, states, started, initial } = await frameForm({ ...scenario, origin })
-  const first = await settle(frame, initial)
+  const { frame, handle, states, started, recording } = await frameForm({ ...scenario, origin })
+  const first = await settle(recording, started)
   const framed = await isFramed(frame, origin)
   const result = {
     ...scenario,
     framed,
     states,
-    // From setting the address to the last change of height.
-    firstMs: first.changes ? Math.round(first.changedAt - started) : null,
-    changes: first.changes,
-    moved: first.moved,
-    stages: [{ name: 'loaded', height: first.height, needed: scenario.needed }],
+    stages: [{ name: 'loaded', needed: scenario.needed, ...first }],
   }
   for (const action of scenario.actions || []) {
     let topBefore
@@ -124,17 +129,18 @@ async function run(scenario) {
       stage.scrollTop += frame.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom
       topBefore = Math.round(frame.getBoundingClientRect().top)
     }
+    const since = performance.now()
     tell(frame, action.do)
-    const after = await settle(frame)
+    const after = await settle(recording, since)
     result.stages.push({
       name: action.do,
-      height: after.height,
       needed: action.needed,
-      ms: after.ms,
+      ...after,
       topBefore,
       top: topBefore === undefined ? undefined : Math.round(frame.getBoundingClientRect().top),
     })
   }
+  recording.stop()
   handle?.destroy()
   return result
 }
@@ -149,8 +155,11 @@ function scenarios() {
     { do: 'shrink', needed: 400 },
   ]
 
-  add('control/framing-refused-xfo', { sizing: 'fixed', needed: 250, query: { framing: 'xfo' } })
-  add('control/framing-refused-csp', { sizing: 'fixed', needed: 250, query: { framing: 'csp' } })
+  // The page is 400px, so a frame fixed at 250px is used only to ask whether anything was shown.
+  add('control/refused-xfo', { sizing: 'fixed', needed: 250, query: { framing: 'xfo' } })
+  add('control/refused-csp', { sizing: 'fixed', needed: 250, query: { framing: 'csp' } })
+  add('control/framed-same-origin', { origin: 'same', sizing: 'fixed', needed: 250, query: {} })
+  add('control/framed-cross-origin', { sizing: 'fixed', needed: 250, query: {} })
   for (const framing of ['allow', 'csp-parent', 'xfo', 'csp']) {
     for (const sizing of ['fixed', 'native', 'core']) {
       add(`framing/${framing}/${sizing}`, { sizing, query: { framing, meta: 'star' } })
@@ -249,10 +258,11 @@ async function readings(layout) {
   const tall = read()
 
   // Does the content change when only the frame does? At once, and after the page's own handlers have run.
-  frame.style.height = `${LAYOUTS[layout].needed}px`
+  const base = LAYOUTS[layout].needed ?? 400
+  frame.style.height = `${base}px`
   await sleep(300)
   const before = measureHeight(frame.contentDocument)
-  frame.style.height = `${LAYOUTS[layout].needed + 100}px`
+  frame.style.height = `${base + 100}px`
   const atOnce = measureHeight(frame.contentDocument) - before
   await sleep(300)
   const later = measureHeight(frame.contentDocument) - before
@@ -262,9 +272,13 @@ async function readings(layout) {
 
 const median = (values) => Number(values.sort((a, b) => a - b)[Math.floor(values.length / 2)].toFixed(1))
 
-/** Makes one change of 50px to the framed page, and returns how long the frame took to move. */
+/** Resolves once the next frame has been rendered. */
+const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+
+/** Makes one change of 50px to the framed page, and returns how long until the new height was rendered. */
 async function latency(frame, kind, ask) {
   const doc = frame.contentDocument
+  await painted()
   const before = frame.getBoundingClientRect().height
   const start = performance.now()
   if (kind === 'html') {
@@ -273,30 +287,36 @@ async function latency(frame, kind, ask) {
     doc.body.append(added)
   } else doc.body.style.paddingBottom = `${parseFloat(doc.body.style.paddingBottom || '0') + 50}px`
   if (ask) frame.contentWindow.requestResize()
-  while (frame.getBoundingClientRect().height === before) {
+  do {
     if (performance.now() - start > 5000) throw new Error(`the frame did not follow a ${kind} change`)
-    await sleep(1)
-  }
+    await painted()
+  } while (frame.getBoundingClientRect().height === before)
   return performance.now() - start
 }
 
-/** How long one measurement takes, and how long the frame takes to follow a change, by each way of sizing. */
+/**
+ * How long one measurement takes, and how long the frame takes to follow a change, by each way of sizing.
+ * Both are same origin, so the parent can make the change and watch the frame on one clock.
+ */
 async function cost(size) {
   const result = { size }
   for (const sizing of ['core', 'native']) {
-    const { frame, handle } = await frameForm({ sizing, origin: location.origin, query: { size, meta: 'star' } })
+    const { frame, handle, recording } = await frameForm({ sizing, origin: location.origin, query: { size, meta: 'star' } })
     await sleep(1000)
+    recording.stop()
     const doc = frame.contentDocument
     result.elements = doc.getElementsByTagName('*').length
     if (sizing === 'core') {
       const times = []
       for (let i = 0; i < 9; i += 1) {
-        doc.body.setAttribute('data-n', String(i))
+        // A change of width, so that the measurement pays for layout as it would after a real change.
+        doc.body.style.width = i % 2 ? '390px' : '380px'
         const start = performance.now()
         measureHeight(doc)
         times.push(performance.now() - start)
       }
       result.measureMs = median(times)
+      doc.body.style.width = ''
       await sleep(300)
     }
     for (const kind of ['html', 'css']) {

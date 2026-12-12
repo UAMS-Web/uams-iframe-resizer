@@ -41,6 +41,7 @@ const PARENT = `<!doctype html><html><head><meta charset="utf-8"><title>harness<
 const STATIC = {
   '/harness/parent.js': 'tests/harness/parent.js',
   '/harness/fixtures.mjs': 'tests/harness/fixtures.mjs',
+  '/harness/evaluate.mjs': 'tests/harness/evaluate.mjs',
   '/dist/uams-iframe-resizer.esm.js': 'dist/uams-iframe-resizer.esm.js',
   '/src/measure.js': 'src/measure.js',
 }
@@ -130,7 +131,8 @@ if (results.error) {
   process.exit(1)
 }
 const { markdown, ok } = report(results, {
-  date: new Date().toISOString().slice(0, 10),
+  // The local date of the machine that ran it.
+  date: new Date().toLocaleDateString('en-CA'),
   system: `${platform()} ${release()}`,
   headed,
 })

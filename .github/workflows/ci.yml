@@ -6,23 +6,21 @@ name: CI
 # its ci.yml (v0.28.2), the chain's `composer-validate`, `pint`, `rector` and `phpstan` jobs carry no `if:`
 # and no input switches them off, and they need a composer.json, the `.github/actions/setup` composite
 # action and the Composer scripts `test:pint`, `test:refactor` and `stan`. Its `result` job fails unless
-# every needed job succeeded, so a caller with no PHP cannot get a green run from it. The jobs a JavaScript
-# package could use from the chain (`vitest`, `vite-build`) are switched on by inputs and need a package.json,
-# which this repository does not have yet. Call the chain from here when a ticket gives the package a test
-# or build step it can run, and turn on only the inputs that apply.
+# every needed job succeeded, so a caller with no PHP cannot get a green run from it. UAMS-Web/uams-ci-workflows#165
+# asks for a way to skip those jobs; call the chain from here once a release carries it.
 #
-# Until then the jobs below run the Node scripts the synced skills ship, which need no install step:
+# The jobs:
 #   synced-files   every file the sync manages matches .claude/sync-manifest.jsonc, and each workflow copy
 #                  matches its template (check-synced-files.mjs, check-workflow-copies.mjs).
 #   no-emoji       no emoji in tracked text (check-no-emoji.mjs).
 #   composer-validate  `composer validate --strict` on composer.json (UAMS-Web/uams-iframe-resizer#6).
 #   package-archive    what `git archive HEAD` holds: dist/, composer.json, the license and the README, and none
 #                      of the source or tests (tests/archive.test.mjs).
-#   dist-fresh         the committed dist/ matches a fresh build. It runs its build only once a package.json
-#                      exists, and says so in the log until then, so a tag cannot carry stale files.
+#   unit           the type check of src/ and the vitest suite under tests/unit/.
+#   dist-fresh         the committed dist/ matches a fresh build, so a tag cannot carry stale files.
 # Left out, with the reason: the PHP jobs above, `aggregate-needs` (its script ships in the `code-quality`
-# skill, which the `core` profile does not deliver), and spell-check (no package.json yet, see the sync
-# manifest notes).
+# skill, which the `core` profile does not deliver), and spell-check (no spelling configuration yet, see the
+# sync manifest notes).
 #
 # The `CI` job is the one name the ruleset requires. It `needs:` every job above and fails unless each
 # succeeded, so a job added here and left out of `needs:` is the mistake to look for in review.
@@ -87,6 +85,20 @@ jobs:
           node-version: '22'
       - run: node --test tests/*.test.mjs
 
+  unit:
+    name: Unit tests and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   dist-fresh:
     name: Dist is fresh
     runs-on: ubuntu-latest
@@ -99,11 +111,6 @@ jobs:
       - name: Rebuild dist and compare
         shell: bash
         run: |
-          if [ ! -f package.json ]; then
-            echo "No package.json yet, so there is no build to compare dist/ against (UAMS-Web/uams-iframe-resizer#3)."
-            if [ -d dist ]; then echo "::error::dist/ is committed with no build to produce it"; exit 1; fi
-            exit 0
-          fi
           npm ci
           npm run build
           if [ -n "$(git status --porcelain -- dist)" ]; then
@@ -114,7 +121,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [synced-files, no-emoji, composer-validate, package-archive, dist-fresh]
+    needs: [synced-files, no-emoji, composer-validate, package-archive, unit, dist-fresh]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

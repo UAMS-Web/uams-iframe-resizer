@@ -1,0 +1,22 @@
+{
+  "name": "uams-iframe-resizer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sizes an iframe to its content. Parent-side script, no runtime dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "31.2.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

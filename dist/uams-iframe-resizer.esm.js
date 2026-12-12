@@ -87,29 +87,31 @@ function l(e) {
 	});
 }
 function u(e) {
-	let t = e.ownerDocument, n = t.defaultView, r = t.readyState === "complete" && e.contentDocument?.URL !== "about:blank", a = () => {
-		e.getAttribute("loading") !== "lazy" && e.contentDocument?.URL !== "about:blank" && (r = !0);
+	let t = e.ownerDocument, n = t.defaultView, r = t.readyState === "complete" && e.isConnected && e.contentDocument?.URL !== "about:blank", a = () => {
+		e.getAttribute("loading") !== "lazy" && e.contentDocument?.URL !== "about:blank" && e.isConnected && (r = !0);
 	};
 	r || n.addEventListener("load", a, { once: !0 });
-	let o, s = -1e400, c = n.IntersectionObserver, l = i(n.getComputedStyle(t.documentElement).scrollPaddingTop, n.innerHeight), u = c && new c((e) => {
+	let o, s = -1e400, c = -1e400, l = -1e400, u = n, d = u.ResizeObserver && new u.ResizeObserver(() => {
+		l = Date.now();
+	}), f = u.IntersectionObserver && new u.IntersectionObserver((e) => {
 		let t = e[e.length - 1].isIntersecting;
-		o && !t && (s = Date.now()), o = t;
-	}, { rootMargin: `${-l}px 0px 0px 0px` });
-	u?.observe(e);
-	function d() {
-		if (o !== void 0) return o || Date.now() - s < 1e3;
-		let { top: t, bottom: r } = e.getBoundingClientRect();
-		return r > l && t < n.innerHeight;
+		o && !t && (Date.now() - l < 100 ? c = Date.now() : s = Date.now()), t && (c = -1e400), o = t;
+	});
+	d?.observe(e), f?.observe(e);
+	function p() {
+		if (Date.now() - c < 1e4) return !0;
+		let { top: r, bottom: a } = e.getBoundingClientRect(), l = i(n.getComputedStyle(t.documentElement).scrollPaddingTop, n.innerHeight);
+		return a > 0 && a <= l ? !1 : o === void 0 ? a > 0 && r < n.innerHeight : o || Date.now() - s < 1e3;
 	}
 	return {
 		isStep() {
 			let t = !r;
 			r = !0;
 			let i = e.getRootNode();
-			return t || i.activeElement !== e ? !1 : n.navigator.userActivation?.hasBeenActive !== !1 && d();
+			return t || i.activeElement !== e ? !1 : n.navigator.userActivation?.hasBeenActive !== !1 && p();
 		},
 		stop() {
-			n.removeEventListener("load", a), u?.disconnect();
+			n.removeEventListener("load", a), d?.disconnect(), f?.disconnect();
 		}
 	};
 }

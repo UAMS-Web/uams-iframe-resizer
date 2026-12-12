@@ -365,6 +365,7 @@ describe('a load while the visitor uses the frame', () => {
   afterEach(() => {
     delete window.navigator.userActivation
     delete window.IntersectionObserver
+    delete window.ResizeObserver
   })
 
   function load(frame) {
@@ -382,19 +383,20 @@ describe('a load while the visitor uses the frame', () => {
     return frame
   }
 
-  /** Stands in for the browser's IntersectionObserver, which the test page lacks. */
+  /** Stands in for the browser's two observers, which the test page lacks. */
   function observed() {
-    const made = []
-    window.IntersectionObserver = class {
-      constructor(callback, options) {
-        made.push(this)
-        this.options = options
-        this.say = (isIntersecting) => callback([{ isIntersecting }])
-        this.observe = vi.fn()
-        this.disconnect = vi.fn()
+    const made = {}
+    for (const name of ['ResizeObserver', 'IntersectionObserver']) {
+      window[name] = class {
+        constructor(callback) {
+          made[name] = this
+          this.say = (isIntersecting) => callback([{ isIntersecting }])
+          this.observe = vi.fn()
+          this.disconnect = vi.fn()
+        }
       }
     }
-    return made
+    return { places: () => made.IntersectionObserver, sizes: () => made.ResizeObserver }
   }
 
   it('brings the top back without any message from the form', () => {
@@ -485,26 +487,67 @@ describe('a load while the visitor uses the frame', () => {
   it.each([
     [999, 1],
     [1000, 0],
-  ])('counts a frame that left the screen %sms ago as on it: %s scroll', (ago, calls) => {
-    const made = observed()
+  ])('counts a frame scrolled off the screen %sms ago as on it: %s scroll', (ago, calls) => {
+    const { places } = observed()
     const frame = focused()
-    made[0].say(true)
-    made[0].say(false)
+    places().say(true)
+    places().say(false)
     vi.advanceTimersByTime(ago)
     load(frame)
     expect(window.scrollBy).toHaveBeenCalledTimes(calls)
   })
 
-  it('takes the observer over its own reading, and keeps clear of a header', () => {
-    document.documentElement.style.setProperty('scroll-padding-top', '100px')
-    const made = observed()
-    const frame = focused(-100)
-    made[0].say(false)
+  it.each([
+    [9999, 1],
+    [10000, 0],
+  ])('counts a frame that shrank off the screen %sms ago as on it: %s scroll', (ago, calls) => {
+    const { places, sizes } = observed()
+    const frame = focused()
+    places().say(true)
+    sizes().say()
+    places().say(false)
+    vi.advanceTimersByTime(ago)
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(calls)
+  })
+
+  it('takes a frame back on screen as no longer shrunk away', () => {
+    const { places, sizes } = observed()
+    const frame = focused()
+    places().say(true)
+    sizes().say()
+    places().say(false)
+    vi.advanceTimersByTime(200)
+    places().say(true)
+    places().say(false)
+    vi.advanceTimersByTime(1000)
     load(frame)
     expect(window.scrollBy).not.toHaveBeenCalled()
-    expect(made[0].options).toEqual({ rootMargin: '-100px 0px 0px 0px' })
+  })
+
+  it('reads the scroll padding at the load, whatever the observer says', () => {
+    const { places, sizes } = observed()
+    const frame = focused(-340)
+    places().say(true)
+    document.documentElement.style.setProperty('scroll-padding-top', '100px')
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
     handles[0].destroy()
-    expect(made[0].disconnect).toHaveBeenCalled()
+    expect(places().disconnect).toHaveBeenCalled()
+    expect(sizes().disconnect).toHaveBeenCalled()
+  })
+
+  it('waits for a frame not yet added to arrive', () => {
+    const frame = makeFrame(-100)
+    frame.getBoundingClientRect = () => ({ top: -100, bottom: 300, height: 400 })
+    Object.defineProperty(frame, 'isConnected', { configurable: true, value: false })
+    start(frame, { bringIntoViewOnLoad: true })
+    delete frame.isConnected
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
   })
 
   it('scrolls once when the new step also asks', () => {

@@ -2,12 +2,12 @@
   "version": "0.3.0",
   "files": {
     "uams-iframe-resizer.js": {
-      "integrity": "sha384-r4PhEQONInH2RT/zEfgRQK4xdJ+Z28Y5dgqw2naUdhRr78tKIcYWT3aAd7fryVxI",
-      "sha256": "268604bab2b06f6d032cf4b43a1663bbea55c5ce8a4975ad7e25b6cc9a848e8c"
+      "integrity": "sha384-MNQVD5wJd/do+gRWKnOJN6dylbxRL8w8PHwhLIhDomSBcUR+0F/QDyjbyYohv1fr",
+      "sha256": "923a8bd216ef98a6bb21f5c14872b41cff1ea4b6a71f1cd43ebdf2fb84baff3e"
     },
     "uams-iframe-resizer.esm.js": {
-      "integrity": "sha384-Kz/7hCNS7U2g+sRH3AmjneZgZs/r70dd82PBgw3jvUjmuA8jWlaeNJ8ylC0YEMj+",
-      "sha256": "fa08ef320d82de86fd61aa3108ef5c0d48a4962cc244ca423ea75163756e680a"
+      "integrity": "sha384-vyYAQsZC9wmggmDl03OzyI2opUYjeJsAvSjVHRBh8qD46rg76HmabRwB6+N5hvEy",
+      "sha256": "5bd18996c79fa8488fbf5b6199d7038f1ac43974349c724cfbcfdd0b85d1bd12"
     },
     "uams-iframe-resizer-child.js": {
       "integrity": "sha384-mlUpSiSUKaINyvAHkxfnayifTsG8X8yo37SM1CA8VOeXoXr6HscQwbSJmrGWlItm",

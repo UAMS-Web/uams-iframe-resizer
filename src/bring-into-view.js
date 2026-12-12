@@ -147,15 +147,22 @@ export function bringIntoView(frame) {
   for (const [target, top] of found) target.scrollBy({ top, behavior: still ? 'instant' : 'smooth' })
 }
 
-/** A frame that left the screen this recently, in milliseconds, still counts as on it. */
+/** A frame scrolled off the screen this recently, in milliseconds, still counts as on it. */
 export const RECENT = 1000
+
+/**
+ * A frame that left the screen by changing height still counts as on it for this long, in milliseconds, which
+ * is how long its new page may take to finish loading.
+ */
+export const SHRUNK = 10000
 
 /**
  * Watches a frame for pages that load in it by the visitor's own doing, such as the next step of the form they
  * are filling in, which the form's page does nothing to announce.
  *
  * `isStep` is asked at each load, before the frame is resized for its new page. It is true where keyboard focus
- * is in the frame, the visitor has interacted with the page and the frame is on screen or only just left it. The
+ * is in the frame, the visitor has interacted with the page and the frame is on screen, or left it just now or by
+ * shrinking. The
  * frame's arrival is never a step, so a form slow to arrive, or one that focuses its own field, moves nothing.
  *
  * @param {HTMLIFrameElement} frame
@@ -164,38 +171,52 @@ export const RECENT = 1000
 export function followSteps(frame) {
   const doc = frame.ownerDocument
   const view = /** @type {Window} */ (doc.defaultView)
-  // A page still loading, or a frame still blank, may have its form yet to arrive.
-  let arrived = doc.readyState === 'complete' && frame.contentDocument?.URL !== 'about:blank'
+  // A page still loading, a frame still blank and one not yet added may each have its form yet to arrive.
+  let arrived = doc.readyState === 'complete' && frame.isConnected && frame.contentDocument?.URL !== 'about:blank'
   // A page does not finish loading before its frames do, a lazy one aside. So a form that loaded before this
   // call, and was never seen to, has arrived by then, and its next load is a step.
   const pageLoaded = () => {
-    if (frame.getAttribute('loading') !== 'lazy' && frame.contentDocument?.URL !== 'about:blank') arrived = true
+    const waiting = frame.getAttribute('loading') === 'lazy' || frame.contentDocument?.URL === 'about:blank'
+    if (!waiting && frame.isConnected) arrived = true
   }
   if (!arrived) view.addEventListener('load', pageLoaded, { once: true })
+
   /** @type {boolean | undefined} */
   let on
-  let left = -Infinity
+  let scrolled = -Infinity
+  let shrunk = -Infinity
+  let resized = -Infinity
 
-  // The observer also knows about scrolling boxes around the frame. It reports on a later turn than the change,
-  // so at a load it still says where the frame was.
-  const Observer = /** @type {typeof IntersectionObserver | undefined} */ (/** @type {any} */ (view).IntersectionObserver)
-  const header = length(view.getComputedStyle(doc.documentElement).scrollPaddingTop, view.innerHeight)
-  const observer =
-    Observer &&
-    new Observer(
-      (entries) => {
-        const now = entries[entries.length - 1].isIntersecting
-        if (on && !now) left = Date.now()
-        on = now
-      },
-      { rootMargin: `${-header}px 0px 0px 0px` },
-    )
-  observer?.observe(frame)
+  // Both observers report on a later turn than the change, so at a load they still say where the frame was. The
+  // browser reports a change of size before what it does to the frame's place on screen.
+  const browser = /** @type {Partial<typeof globalThis>} */ (/** @type {unknown} */ (view))
+  const sizes =
+    browser.ResizeObserver &&
+    new browser.ResizeObserver(() => {
+      resized = Date.now()
+    })
+  const places =
+    browser.IntersectionObserver &&
+    new browser.IntersectionObserver((entries) => {
+      const now = entries[entries.length - 1].isIntersecting
+      if (on && !now) {
+        if (Date.now() - resized < 100) shrunk = Date.now()
+        else scrolled = Date.now()
+      }
+      if (now) shrunk = -Infinity
+      on = now
+    })
+  sizes?.observe(frame)
+  places?.observe(frame)
 
   function onScreen() {
-    if (on !== undefined) return on || Date.now() - left < RECENT
+    if (Date.now() - shrunk < SHRUNK) return true
     const { top, bottom } = frame.getBoundingClientRect()
-    return bottom > header && top < view.innerHeight
+    // Read now, since a page may set it after measuring its own header.
+    const header = length(view.getComputedStyle(doc.documentElement).scrollPaddingTop, view.innerHeight)
+    if (bottom > 0 && bottom <= header) return false
+    if (on !== undefined) return on || Date.now() - scrolled < RECENT
+    return bottom > 0 && top < view.innerHeight
   }
 
   return {
@@ -209,7 +230,8 @@ export function followSteps(frame) {
     },
     stop() {
       view.removeEventListener('load', pageLoaded)
-      observer?.disconnect()
+      sizes?.disconnect()
+      places?.disconnect()
     },
   }
 }

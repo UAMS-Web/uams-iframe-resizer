@@ -138,15 +138,16 @@ With `bringIntoViewOnLoad`, a load scrolls the page as [`bringIntoView`](#bringi
 
 | Condition | Why |
 | --- | --- |
-| The form has already arrived | The first page in a frame is not a step, however long it takes and whatever it focuses. While the host page is still loading or the frame is still blank, the resizer takes the first load it sees as that arrival, until the host page finishes loading. Call it then, or as the frame is added. A form that arrives after the host page has loaded, in a frame that is `loading="lazy"`, is covered only where the resizer is called while the frame is still blank. |
+| The form has already arrived | The first page in a frame is not a step, however long it takes and whatever it focuses. While the host page is still loading or the frame is still blank, the resizer takes the first load it sees as that arrival, until the host page finishes loading. Call it then, or as the frame is added, before or after. |
 | Keyboard focus is in the frame | It is after a visitor submits a step or follows a link inside the form, and not once they have clicked elsewhere on the host page. |
 | The visitor has interacted with the page | A form that reloads itself before anyone has touched the page moves nothing. Where a browser does not report this, the condition is not applied. |
-| The frame is on screen, or left it within the last second | A visitor who has scrolled away is left alone. A frame wholly under the page's `scroll-padding-top` is off screen. The second allows for a new step that is shorter than the last. |
+| The frame is on screen | A visitor who has scrolled away is left alone, from a second after the frame leaves the screen. A frame wholly under the page's `scroll-padding-top` is off screen. A frame that left because it shrank, as for a shorter step, counts for ten seconds more. |
 
 What the host page cannot see, and so does not handle:
 
 - **Why the frame loaded.** A form that reloads itself while the visitor is in it, such as to renew a session, is treated as a new step.
 - **When the visitor pressed the button.** A step is scrolled to when it has finished loading, so one slow to finish can pull back a visitor who has already scrolled down to read it.
+- **The arrival of a `loading="lazy"` frame.** Where the resizer is called after such a frame has loaded and before the host page has, the first step is taken for the arrival.
 - **A step that sends the frame to a page on the host page's own site.** Chrome takes focus out of the frame, so nothing moves.
 
 ### Deciding what to do about a form

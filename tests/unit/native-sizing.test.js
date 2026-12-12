@@ -50,16 +50,23 @@ function makeFrame({ content = 400, optedIn = true, style } = {}) {
   document.body.append(frame)
   const page = { content, optedIn, reads: [] }
   const hidden = () => frame.style.display === 'none'
-  Object.defineProperty(frame, 'offsetWidth', { get: () => (hidden() ? 0 : 400) })
-  Object.defineProperty(frame, 'offsetHeight', {
-    get() {
-      const own = frame.style.getPropertyValue('height')
-      page.reads.push({ height: own, margin: frame.style.marginBottom })
-      if (hidden()) return 0
-      if (own !== 'auto') return parseFloat(own) || DEFAULT
+  const computed = (name) => parseFloat(window.getComputedStyle(frame).getPropertyValue(name)) || 0
+  const inner = () => {
+    const own = frame.style.getPropertyValue('height')
+    page.reads.push({ height: own })
+    if (hidden()) return 0
+    let height = parseFloat(own) || DEFAULT
+    if (own === 'auto') {
       const native = frame.style.getPropertyValue('frame-sizing') === 'content-height' && page.optedIn
-      return Math.min(native ? page.content : DEFAULT, parseFloat(frame.style.maxHeight) || Infinity)
-    },
+      height = Math.min(native ? page.content : DEFAULT, frame.style.maxHeight.endsWith('px') ? parseFloat(frame.style.maxHeight) : Infinity)
+    }
+    return Math.max(height, parseFloat(frame.style.minHeight) || 0)
+  }
+  const client = () => (hidden() ? 0 : inner() + computed('padding-top') + computed('padding-bottom'))
+  Object.defineProperty(frame, 'offsetWidth', { get: () => (hidden() ? 0 : 400) })
+  Object.defineProperty(frame, 'clientHeight', { configurable: true, get: client })
+  Object.defineProperty(frame, 'offsetHeight', {
+    get: () => (hidden() ? 0 : client() + computed('border-top-width') + computed('border-bottom-width')),
   })
   return { frame, page }
 }
@@ -131,8 +138,8 @@ describe('the option and the feature', () => {
 
   it.each([
     ['max-height: 100px', '100px'],
-    ['max-height: 50%', '50%'],
     ['max-height: 900px', '300px'],
+    ['max-height: 500%', '300px'],
     ['box-sizing: border-box; padding: 10px 0; border: 2px solid', '324px'],
   ])('keeps a limit of the host: %s', async (style, expected) => {
     const { frame } = makeFrame({ style })
@@ -168,13 +175,101 @@ describe('the option and the feature', () => {
 })
 
 describe('the trial', () => {
-  it('never lets the host page shorten while the height is left to the browser', async () => {
-    const { frame, page } = makeFrame({ optedIn: false, style: 'height: 3000px; margin-bottom: 8px' })
+  it('puts back the scroll position a shorter frame moved', async () => {
+    const { frame, page } = makeFrame({ optedIn: false, style: 'height: 3000px' })
+    const wrapper = document.createElement('div')
+    document.body.append(wrapper)
+    wrapper.append(frame)
+    let top = 2000
+    Object.defineProperty(wrapper, 'scrollTop', {
+      get() {
+        // The browser clamps the position when the content shrinks under it.
+        if (frame.style.height === 'auto') top = 0
+        return top
+      },
+    })
+    wrapper.scrollTo = vi.fn((to) => {
+      top = to.top
+    })
+    Object.defineProperty(frame, 'clientHeight', {
+      configurable: true,
+      get() {
+        void wrapper.scrollTop
+        return DEFAULT
+      },
+    })
     await start(frame)
-    const trials = page.reads.filter((read) => read.height === 'auto')
-    expect(trials.length).toBeGreaterThan(0)
-    expect(trials.every((read) => read.margin === '3008px')).toBe(true)
-    expect(frame.style.marginBottom).toBe('8px')
+    expect(page.optedIn).toBe(false)
+    expect(wrapper.scrollTo).toHaveBeenCalledWith({ top: 2000, left: 0, behavior: 'instant' })
+    expect(top).toBe(2000)
+  })
+
+  it.each([
+    'height: 600px',
+    'height: 600px; border: 2px solid',
+    'height: 600px; padding: 8px 0',
+    'height: 600px; min-height: 100px',
+  ])('takes a page that reports nothing as no answer: %s', async (style) => {
+    const hiddenAtStart = makeFrame({ content: 0, style })
+    await start(hiddenAtStart.frame)
+    expect(isNative(hiddenAtStart.frame)).toBe(false)
+
+    const sized = makeFrame({ style })
+    await start(sized.frame)
+    expect(isNative(sized.frame)).toBe(true)
+    sized.page.content = 0
+    await resized()
+    expect(isNative(sized.frame)).toBe(false)
+    expect(sized.frame.style.height).toBe('600px')
+  })
+
+  it('leaves a percentage limit of the host in charge until the page passes maxHeight', async () => {
+    const { frame, page } = makeFrame({ content: 200, style: 'max-height: 50%' })
+    const handle = await start(frame, { nativeSizing: true, maxHeight: 300 })
+    expect(frame.style.maxHeight).toBe('50%')
+    page.content = 900
+    await resized()
+    expect(frame.style.maxHeight).toBe('300px')
+    handle.destroy()
+    expect(frame.style.maxHeight).toBe('50%')
+  })
+
+  it('leaves a margin the host wrote with a custom property', async () => {
+    const { frame } = makeFrame({ optedIn: false, style: 'margin: var(--gap) 0' })
+    const before = frame.style.cssText
+    await start(frame)
+    expect(frame.style.cssText).toBe(before)
+  })
+
+  it('does its work after the observer has returned', async () => {
+    const { frame, page } = makeFrame({ content: DEFAULT })
+    await start(frame)
+    page.content = 500
+    observers.at(-1).callback()
+    expect(isNative(frame)).toBe(false)
+    await settle()
+    expect(isNative(frame)).toBe(true)
+  })
+
+  it('does nothing for an observer call that was still waiting at destroy', async () => {
+    const { frame, page } = makeFrame({ content: DEFAULT, style: 'height: 600px' })
+    const handle = await start(frame)
+    page.content = 500
+    observers.at(-1).callback()
+    handle.destroy()
+    await settle()
+    expect(isNative(frame)).toBe(false)
+  })
+
+  it('keeps one set of retries however often it starts them', async () => {
+    const { frame, page } = makeFrame()
+    await start(frame, { sources: [nativeSizing], timeout: 100000 })
+    const before = vi.getTimerCount()
+    for (const content of [0, 400, 0]) {
+      page.content = content
+      await resized()
+    }
+    expect(vi.getTimerCount()).toBe(before)
   })
 
   it('keeps a frame whose page did not opt in at its starting height and reports no-answer', async () => {

@@ -168,53 +168,82 @@ var p = {
 		}
 		function m(e) {
 			p();
-			for (let t of e) c.push(i.setTimeout(_, t));
+			for (let t of e) c.push(i.setTimeout(x, t));
 		}
 		function h() {
 			o?.(), o = null;
 		}
-		function g(e) {
-			let n = f(t, e), r = t.offsetHeight;
-			return n(), r;
+		function g() {
+			let e = i.getComputedStyle(t);
+			return t.clientHeight - (parseFloat(e.paddingTop) || 0) - (parseFloat(e.paddingBottom) || 0);
 		}
 		function _() {
+			let e = [], n = t;
+			for (; n;) n = n.parentElement ?? n.getRootNode().host, n && e.push([
+				n,
+				n.scrollTop,
+				n.scrollLeft
+			]);
+			return e;
+		}
+		function v(e) {
+			let n = _(), r = t.hasAttribute("style"), i = t.style.cssText;
+			t.style.setProperty("transition", "none", "important"), t.style.setProperty("min-height", "0px", "important");
+			for (let [n, r] of Object.entries(e)) t.style.setProperty(n, r);
+			let a = g();
+			t.style.cssText = i, t.style.setProperty("transition", "none", "important"), t.clientHeight, t.style.cssText = i, r || t.removeAttribute("style");
+			for (let [e, t, r] of n) (e.scrollTop !== t || e.scrollLeft !== r) && e.scrollTo({
+				top: t,
+				left: r,
+				behavior: "instant"
+			});
+			return a;
+		}
+		function y() {
+			return `${Math.ceil(r + s(t))}px`;
+		}
+		function b() {
+			if (!o || g() <= r) return;
+			let e = o, n = f(t, { "max-height": y() });
+			o = () => {
+				n(), e();
+			};
+		}
+		function x() {
 			if (a || o || !t.offsetWidth) return;
-			let n = {
+			let n = v({ height: "auto" }), r = v({
 				height: "auto",
-				"margin-bottom": `${t.offsetHeight + (parseFloat(i.getComputedStyle(t).marginBottom) || 0)}px`
-			}, c = g(n), l = g({
-				...n,
 				"frame-sizing": "content-height"
 			});
-			if (!l || l === c || (e.answer(), a)) return;
-			let u = {
+			if (r <= 0 || r === n || (e.answer(), a)) return;
+			let s = {
 				height: "auto",
 				"frame-sizing": "content-height"
-			}, d = r + s(t), p = i.getComputedStyle(t).maxHeight;
-			(!p || p === "none" || p.endsWith("px") && parseFloat(p) > d) && (u["max-height"] = `${Math.ceil(d)}px`), o = f(t, u);
+			}, c = i.getComputedStyle(t).maxHeight;
+			(!c || c === "none" || c.endsWith("px") && parseFloat(c) > parseFloat(y())) && (s["max-height"] = y()), o = f(t, s), b();
 		}
-		function v() {
+		function S() {
 			a || (a = !0, p(), l?.disconnect(), h());
 		}
 		i.ResizeObserver && (l = new i.ResizeObserver(() => {
 			i.setTimeout(() => {
-				a || (o ? t.offsetWidth && !t.offsetHeight && (h(), m(u)) : _());
+				a || (o ? t.offsetWidth && (v({}) > 0 ? b() : (h(), m(u))) : x());
 			});
 		}), l.observe(t));
-		let y = n.attach({
+		let C = n.attach({
 			...e,
 			size(t) {
-				v(), e.size(t);
+				S(), e.size(t);
 			},
 			answer() {
-				v(), e.answer();
+				S(), e.answer();
 			}
 		});
-		return i.queueMicrotask(_), m(u), {
+		return i.queueMicrotask(x), m(u), {
 			detach() {
-				v(), y?.detach();
+				S(), C?.detach();
 			},
-			message: (e) => y?.message?.(e)
+			message: (e) => C?.message?.(e)
 		};
 	}
 };

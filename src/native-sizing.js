@@ -4,8 +4,8 @@
  *
  * The page cannot be asked whether it opted in. A page that did not leaves the frame at the browser's default
  * height, so the styles are kept only when they give the frame another height. The trial is made and undone in
- * one task, so nothing is painted, and the frame's margin holds its place so that the host page is never
- * shorter meanwhile and keeps its scroll position. Once kept, the styles stay until the frame's next load.
+ * one task, so nothing is painted, and the host page's scroll positions, which a shorter frame can move, are
+ * put back. Once kept, the styles stay until the frame's next load.
  */
 import { childProtocol } from './child-protocol.js'
 import { boxExtra } from './core.js'
@@ -75,36 +75,91 @@ export const nativeSizing = {
       release = null
     }
 
-    /** The frame's height under these styles, which are taken off again. */
-    function trial(/** @type {Record<string, string>} */ styles) {
-      const undo = override(frame, styles)
-      const height = frame.offsetHeight
-      undo()
+    /** The height inside the frame's padding and border, which is what its page is given. */
+    function contentHeight() {
+      const style = view.getComputedStyle(frame)
+      return frame.clientHeight - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0)
+    }
+
+    /** The scroll position of everything around the frame. */
+    function scrolls() {
+      /** @type {[Element, number, number][]} */
+      const found = []
+      /** @type {Element | null | undefined} */
+      let element = frame
+      while (element) {
+        element = element.parentElement ?? /** @type {ShadowRoot} */ (element.getRootNode()).host
+        if (element) found.push([element, element.scrollTop, element.scrollLeft])
+      }
+      return found
+    }
+
+    /**
+     * The content height under these styles. The frame's style and the scroll positions are left as they were.
+     * A transition or a minimum height of the host's would hide what is being read, and is set aside.
+     *
+     * @param {Record<string, string>} styles
+     */
+    function trial(styles) {
+      const scrolled = scrolls()
+      const hadStyle = frame.hasAttribute('style')
+      // The whole text, so that shorthands holding custom properties survive.
+      const saved = frame.style.cssText
+      frame.style.setProperty('transition', 'none', 'important')
+      frame.style.setProperty('min-height', '0px', 'important')
+      for (const [name, value] of Object.entries(styles)) frame.style.setProperty(name, value)
+      const height = contentHeight()
+      // Settled with transitions still off, so that putting the styles back does not animate.
+      frame.style.cssText = saved
+      frame.style.setProperty('transition', 'none', 'important')
+      void frame.clientHeight
+      frame.style.cssText = saved
+      if (!hadStyle) frame.removeAttribute('style')
+      for (const [element, top, left] of scrolled) {
+        if (element.scrollTop !== top || element.scrollLeft !== left) {
+          element.scrollTo({ top, left, behavior: 'instant' })
+        }
+      }
       return height
+    }
+
+    /** The CSS value of `maxHeight`, which for a border box includes what is not content. */
+    function limit() {
+      return `${Math.ceil(maxHeight + boxExtra(frame))}px`
+    }
+
+    // A host limit that is not a length, such as a percentage, is left in charge unless it lets the page past
+    // `maxHeight`.
+    function cap() {
+      if (!release || contentHeight() <= maxHeight) return
+      const inner = release
+      const undo = override(frame, { 'max-height': limit() })
+      release = () => {
+        undo()
+        inner()
+      }
     }
 
     function engage() {
       // A frame that takes no room has no height to read.
       if (stopped || release || !frame.offsetWidth) return
-      const room = frame.offsetHeight + (parseFloat(view.getComputedStyle(frame).marginBottom) || 0)
-      const held = { height: 'auto', 'margin-bottom': `${room}px` }
-      const unsized = trial(held)
-      const sized = trial({ ...held, 'frame-sizing': 'content-height' })
+      const unsized = trial({ height: 'auto' })
+      const sized = trial({ height: 'auto', 'frame-sizing': 'content-height' })
       // A page that has not been laid out reports no height at all, which is not an answer.
-      if (!sized || sized === unsized) return
+      if (sized <= 0 || sized === unsized) return
       // Marks the frame answered, and takes off a height set for an earlier page. The host is told here, and
       // may tear everything down.
       context.answer()
       if (stopped) return
       /** @type {Record<string, string>} */
       const styles = { height: 'auto', 'frame-sizing': 'content-height' }
-      const limit = maxHeight + boxExtra(frame)
-      // A limit of the host's own stays, unless it is a length above this one.
+      // A lower limit of the host's own stays.
       const own = view.getComputedStyle(frame).maxHeight
-      if (!own || own === 'none' || (own.endsWith('px') && parseFloat(own) > limit)) {
-        styles['max-height'] = `${Math.ceil(limit)}px`
+      if (!own || own === 'none' || (own.endsWith('px') && parseFloat(own) > parseFloat(limit()))) {
+        styles['max-height'] = limit()
       }
       release = override(frame, styles)
+      cap()
     }
 
     function stop() {
@@ -123,9 +178,12 @@ export const nativeSizing = {
         view.setTimeout(() => {
           if (stopped) return
           if (!release) engage()
-          else if (frame.offsetWidth && !frame.offsetHeight) {
-            disengage()
-            schedule(RETRIES)
+          else if (frame.offsetWidth) {
+            if (trial({}) > 0) cap()
+            else {
+              disengage()
+              schedule(RETRIES)
+            }
           }
         })
       })

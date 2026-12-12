@@ -111,7 +111,7 @@ uamsIframeResize(frame, 'https://forms.example.org', { nativeSizing: true })
 | A frame whose height the host's layout decides | A frame stretched in a flex row or a grid is not sized, and reports `no-answer`. |
 | A page that also runs the child script | The child script takes over with its first height, and native sizing stays off until the frame's next `load` event, which for a script that answers early is the same page's. The script needs no `requestResize()` calls. |
 | A same-origin frame | Measured by the parent, as without the option. |
-| What it sets on the frame | `height: auto`, `frame-sizing: content-height` and `max-height`, which is left alone where the host has a lower one or one that is not a length, such as a percentage. All are taken off on `destroy()`. |
+| What it sets on the frame | `height: auto`, `frame-sizing: content-height` and `max-height`. A lower one of the host's is left alone, as is one that is not a length, such as a percentage, until the page passes `maxHeight`. All are taken off on `destroy()`. Each trial also sets the transition and minimum height aside for an instant and puts back any scroll position it moved, so a host may see a `scroll` event that ends where it began. |
 
 ## How the height is measured
 

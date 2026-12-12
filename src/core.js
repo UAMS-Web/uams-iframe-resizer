@@ -1,7 +1,7 @@
 /**
  * The parent core: one frame at a time, sized by a sizing source, with its state reported to the host.
  */
-import { bringIntoView, visitorIsIn } from './bring-into-view.js'
+import { bringIntoView, followSteps } from './bring-into-view.js'
 import { read } from './protocol.js'
 
 /** @typedef {'pending' | 'answered' | 'no-answer'} FrameState */
@@ -238,13 +238,15 @@ export function createResizer(frame, origin, options) {
    * something answers, so that a page slower than the time allowed is not reported twice.
    */
   function onLoad() {
+    // Asked first: what follows can change the frame's height, and with it whether the frame is on screen.
+    const step = steps?.isStep()
     detach()
     if (state !== 'no-answer') {
       startTimer()
       setState('pending')
     }
     if (!destroyed) attach()
-    if (!destroyed && options.bringIntoViewOnLoad && visitorIsIn(frame)) bringIntoView(frame)
+    if (!destroyed && step) bringIntoView(frame)
   }
 
   /** @param {MessageEvent} event */
@@ -270,12 +272,14 @@ export function createResizer(frame, origin, options) {
       view.clearTimeout(timer)
       view.removeEventListener('message', onMessage)
       frame.removeEventListener('load', onLoad)
+      steps?.stop()
       detach()
       restoreHeight()
       if (handles.get(frame) === handle) handles.delete(frame)
     },
   }
 
+  const steps = options.bringIntoViewOnLoad ? followSteps(frame) : undefined
   handles.set(frame, handle)
   view.addEventListener('message', onMessage)
   frame.addEventListener('load', onLoad)

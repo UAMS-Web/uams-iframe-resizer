@@ -147,20 +147,69 @@ export function bringIntoView(frame) {
   for (const [target, top] of found) target.scrollBy({ top, behavior: still ? 'instant' : 'smooth' })
 }
 
+/** A frame that left the screen this recently, in milliseconds, still counts as on it. */
+export const RECENT = 1000
+
 /**
- * Whether a page just loaded in the frame looks like the visitor's own doing, such as the next step of the form
- * they are filling in: keyboard focus is in the frame, some of the frame is on screen, and the visitor has
- * interacted with the page. The last keeps a form that focuses its own field on first load from moving anything,
- * in browsers that report it.
+ * Watches a frame for pages that load in it by the visitor's own doing, such as the next step of the form they
+ * are filling in, which the form's page does nothing to announce.
+ *
+ * `isStep` is asked at each load, before the frame is resized for its new page. It is true where keyboard focus
+ * is in the frame, the visitor has interacted with the page and the frame is on screen or only just left it. The
+ * frame's arrival is never a step, so a form slow to arrive, or one that focuses its own field, moves nothing.
  *
  * @param {HTMLIFrameElement} frame
+ * @returns {{ isStep(): boolean, stop(): void }}
  */
-export function visitorIsIn(frame) {
-  const view = /** @type {Window} */ (frame.ownerDocument.defaultView)
-  // The root of a frame in a shadow tree has its own focused element.
-  const root = /** @type {Document | ShadowRoot} */ (frame.getRootNode())
-  if (root.activeElement !== frame) return false
-  if (view.navigator.userActivation?.hasBeenActive === false) return false
-  const { top, bottom } = frame.getBoundingClientRect()
-  return bottom > 0 && top < view.innerHeight
+export function followSteps(frame) {
+  const doc = frame.ownerDocument
+  const view = /** @type {Window} */ (doc.defaultView)
+  // A page still loading, or a frame still blank, may have its form yet to arrive.
+  let arrived = doc.readyState === 'complete' && frame.contentDocument?.URL !== 'about:blank'
+  // A page does not finish loading before its frames do, a lazy one aside. So a form that loaded before this
+  // call, and was never seen to, has arrived by then, and its next load is a step.
+  const pageLoaded = () => {
+    if (frame.getAttribute('loading') !== 'lazy' && frame.contentDocument?.URL !== 'about:blank') arrived = true
+  }
+  if (!arrived) view.addEventListener('load', pageLoaded, { once: true })
+  /** @type {boolean | undefined} */
+  let on
+  let left = -Infinity
+
+  // The observer also knows about scrolling boxes around the frame. It reports on a later turn than the change,
+  // so at a load it still says where the frame was.
+  const Observer = /** @type {typeof IntersectionObserver | undefined} */ (/** @type {any} */ (view).IntersectionObserver)
+  const header = length(view.getComputedStyle(doc.documentElement).scrollPaddingTop, view.innerHeight)
+  const observer =
+    Observer &&
+    new Observer(
+      (entries) => {
+        const now = entries[entries.length - 1].isIntersecting
+        if (on && !now) left = Date.now()
+        on = now
+      },
+      { rootMargin: `${-header}px 0px 0px 0px` },
+    )
+  observer?.observe(frame)
+
+  function onScreen() {
+    if (on !== undefined) return on || Date.now() - left < RECENT
+    const { top, bottom } = frame.getBoundingClientRect()
+    return bottom > header && top < view.innerHeight
+  }
+
+  return {
+    isStep() {
+      const first = !arrived
+      arrived = true
+      // The root of a frame in a shadow tree has its own focused element.
+      const root = /** @type {Document | ShadowRoot} */ (frame.getRootNode())
+      if (first || root.activeElement !== frame) return false
+      return view.navigator.userActivation?.hasBeenActive !== false && onScreen()
+    },
+    stop() {
+      view.removeEventListener('load', pageLoaded)
+      observer?.disconnect()
+    },
+  }
 }

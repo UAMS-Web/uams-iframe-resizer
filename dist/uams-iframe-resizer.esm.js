@@ -87,10 +87,31 @@ function l(e) {
 	});
 }
 function u(e) {
-	let t = e.ownerDocument.defaultView;
-	if (e.getRootNode().activeElement !== e || t.navigator.userActivation?.hasBeenActive === !1) return !1;
-	let { top: n, bottom: r } = e.getBoundingClientRect();
-	return r > 0 && n < t.innerHeight;
+	let t = e.ownerDocument, n = t.defaultView, r = t.readyState === "complete" && e.contentDocument?.URL !== "about:blank", a = () => {
+		e.getAttribute("loading") !== "lazy" && e.contentDocument?.URL !== "about:blank" && (r = !0);
+	};
+	r || n.addEventListener("load", a, { once: !0 });
+	let o, s = -1e400, c = n.IntersectionObserver, l = i(n.getComputedStyle(t.documentElement).scrollPaddingTop, n.innerHeight), u = c && new c((e) => {
+		let t = e[e.length - 1].isIntersecting;
+		o && !t && (s = Date.now()), o = t;
+	}, { rootMargin: `${-l}px 0px 0px 0px` });
+	u?.observe(e);
+	function d() {
+		if (o !== void 0) return o || Date.now() - s < 1e3;
+		let { top: t, bottom: r } = e.getBoundingClientRect();
+		return r > l && t < n.innerHeight;
+	}
+	return {
+		isStep() {
+			let t = !r;
+			r = !0;
+			let i = e.getRootNode();
+			return t || i.activeElement !== e ? !1 : n.navigator.userActivation?.hasBeenActive !== !1 && d();
+		},
+		stop() {
+			n.removeEventListener("load", a), u?.disconnect();
+		}
+	};
 }
 // src/core.js
 var d = 1e4, f = 2e4, p = 0x7fffffff, m = /* @__PURE__ */ new WeakMap();
@@ -177,7 +198,8 @@ function _(e, n, r) {
 		}, _);
 	}
 	function P() {
-		j(), C !== "no-answer" && (N(), O("pending")), D || M(), !D && r.bringIntoViewOnLoad && u(e) && l(e);
+		let t = L?.isStep();
+		j(), C !== "no-answer" && (N(), O("pending")), D || M(), !D && t && l(e);
 	}
 	function F(n) {
 		n.origin === o && e.contentWindow && n.source === e.contentWindow && (t(n.data)?.type === "reveal" ? r.bringIntoView && l(e) : w?.message?.(n.data));
@@ -187,9 +209,9 @@ function _(e, n, r) {
 			return C;
 		},
 		destroy() {
-			D || (D = !0, a.clearTimeout(T), a.removeEventListener("message", F), e.removeEventListener("load", P), j(), k(), m.get(e) === I && m.delete(e));
+			D || (D = !0, a.clearTimeout(T), a.removeEventListener("message", F), e.removeEventListener("load", P), L?.stop(), j(), k(), m.get(e) === I && m.delete(e));
 		}
-	};
+	}, L = r.bringIntoViewOnLoad ? u(e) : void 0;
 	return m.set(e, I), a.addEventListener("message", F), e.addEventListener("load", P), N(), M(), I;
 }
 // src/native-sizing.js

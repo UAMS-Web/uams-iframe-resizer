@@ -362,7 +362,10 @@ describe('a load while the visitor uses the frame', () => {
     }
   })
 
-  afterEach(() => delete window.navigator.userActivation)
+  afterEach(() => {
+    delete window.navigator.userActivation
+    delete window.IntersectionObserver
+  })
 
   function load(frame) {
     frame.dispatchEvent(new Event('load'))
@@ -373,8 +376,25 @@ describe('a load while the visitor uses the frame', () => {
     const frame = makeFrame(top, { parent })
     frame.getBoundingClientRect = () => ({ top, bottom: top + 400, height: 400 })
     start(frame, options)
+    // The form arriving, which is never a step.
+    load(frame)
     frame.focus()
     return frame
+  }
+
+  /** Stands in for the browser's IntersectionObserver, which the test page lacks. */
+  function observed() {
+    const made = []
+    window.IntersectionObserver = class {
+      constructor(callback, options) {
+        made.push(this)
+        this.options = options
+        this.say = (isIntersecting) => callback([{ isIntersecting }])
+        this.observe = vi.fn()
+        this.disconnect = vi.fn()
+      }
+    }
+    return made
   }
 
   it('brings the top back without any message from the form', () => {
@@ -406,11 +426,85 @@ describe('a load while the visitor uses the frame', () => {
       return frame
     }],
     ['the frame is all above the screen', () => focused(-400)],
+    ['the frame is all under a header', () => (document.documentElement.style.setProperty('scroll-padding-top', '100px'), focused(-300))],
     ['the frame is all below the screen', () => focused(window.innerHeight)],
     ['the top is already in view', () => focused(10)],
   ])('moves nothing when %s', (_, make) => {
     load(make())
     expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it('never takes the form arriving for a step', () => {
+    const frame = makeFrame(-100)
+    frame.getBoundingClientRect = () => ({ top: -100, bottom: 300, height: 400 })
+    start(frame, { bringIntoViewOnLoad: true })
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['takes the load after the page finished for a step', {}, 1],
+    ['still waits for a lazy frame to arrive', { loading: 'lazy' }, 0],
+  ])('%s', (_, attributes, calls) => {
+    Object.defineProperty(document, 'readyState', { configurable: true, value: 'loading' })
+    const frame = makeFrame(-100)
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value)
+    frame.getBoundingClientRect = () => ({ top: -100, bottom: 300, height: 400 })
+    Object.defineProperty(frame, 'contentDocument', { configurable: true, value: null })
+    start(frame, { bringIntoViewOnLoad: true })
+    window.dispatchEvent(new Event('load'))
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(calls)
+    delete document.readyState
+  })
+
+  it('judges where the frame was before this load resized it', () => {
+    let height = 1500
+    const sizing = {
+      name: 'shrinks',
+      attach() {
+        height = 300
+        return { detach() {} }
+      },
+    }
+    const frame = makeFrame(-1200)
+    frame.getBoundingClientRect = () => ({ top: -1200, bottom: -1200 + height, height })
+    start(frame, { bringIntoViewOnLoad: true, sources: [sizing] })
+    height = 1500
+    load(frame)
+    height = 1500
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [999, 1],
+    [1000, 0],
+  ])('counts a frame that left the screen %sms ago as on it: %s scroll', (ago, calls) => {
+    const made = observed()
+    const frame = focused()
+    made[0].say(true)
+    made[0].say(false)
+    vi.advanceTimersByTime(ago)
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(calls)
+  })
+
+  it('takes the observer over its own reading, and keeps clear of a header', () => {
+    document.documentElement.style.setProperty('scroll-padding-top', '100px')
+    const made = observed()
+    const frame = focused(-100)
+    made[0].say(false)
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    expect(made[0].options).toEqual({ rootMargin: '-100px 0px 0px 0px' })
+    handles[0].destroy()
+    expect(made[0].disconnect).toHaveBeenCalled()
   })
 
   it('scrolls once when the new step also asks', () => {

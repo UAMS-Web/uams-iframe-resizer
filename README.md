@@ -110,12 +110,13 @@ uamsIframeResize(frame, 'https://forms.example.org', { bringIntoView: true })
 | When | For a step swapped on the same page, call it after the swap. For a step that is a new page, call it on that page's `load` event, such as `addEventListener('load', () => window.uamsIframeResizeChild?.bringIntoView())`, so that the child script has run however its tag loads it. Do not call it on the first step, which would scroll a visitor who has only opened the host page. |
 | What the host does | Scrolls up or down just far enough for the frame's top edge to be visible, and nothing when it already is. A frame that was below the screen is brought up to 100px into it. |
 | What is scrolled | The host page, and boxes around the frame that the visitor can scroll (`overflow: auto` or `scroll`), each only as far as needed. Never a clipped box (`overflow: hidden`), a page that such a rule has stopped from scrolling, a page around a host that is itself framed, or anything sideways. |
-| A fixed or sticky header | Give the frame a `scroll-margin-top` of the header's height, such as `iframe { scroll-margin-top: 80px }`, or set `scroll-padding-top` on the page. A top under either counts as out of sight. |
+| A fixed or sticky header | Give the frame a `scroll-margin-top` of the header's height, such as `iframe { scroll-margin-top: 80px }`, or set `scroll-padding-top` on the page, in pixels, percentages or a `calc()` of the two. A top under either counts as out of sight. |
 | Reduced motion | For a visitor who asked for it, the page jumps instead of gliding. |
 | How often | A frame is scrolled to at most once in half a second. A form that keeps calling still pulls the visitor back each time, so call it at a step change and nowhere else. |
 | What the message cannot do | It carries no position, so a form cannot choose where the host scrolls, cannot bring anything but its own frame into view, and learns nothing about the host page. |
 | With the option off | The resizer scrolls nothing. This does not stop a form using the browser's own `scrollIntoView`, which in Chrome can move the host page from inside a frame. |
 | A same-origin frame | Needs the child script for the call, like any other. |
+| Not handled | A scrolling box inside a closed shadow root that the frame is slotted into, a page without a doctype that scrolls its `body` rather than the window, and a frame inside a `position: sticky` element that is stuck, which stays where it is while the page scrolls. |
 
 ## Native sizing
 

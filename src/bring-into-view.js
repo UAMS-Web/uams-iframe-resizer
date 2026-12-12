@@ -9,8 +9,8 @@
 export const SHOWN = 100
 
 /**
- * A frame is scrolled to at most once in this many milliseconds, so that a form calling in a loop leaves the
- * visitor able to scroll away. Short enough for one step of a form followed quickly by another.
+ * A frame is scrolled to at most once in this many milliseconds. That slows a form calling in a loop and does
+ * not stop it pulling the visitor back. Short enough for one step of a form followed quickly by another.
  */
 export const QUIET = 500
 
@@ -18,16 +18,23 @@ export const QUIET = 500
 const moved = new WeakMap()
 
 /**
- * A computed `scroll-padding` or `scroll-margin` length. A percentage is of `height`, and anything else that
- * is not in pixels counts as none.
+ * A computed `scroll-padding` or `scroll-margin` length: pixels, a percentage of `height`, or a `calc()`
+ * that adds and takes away the two. Anything else counts as none.
  *
  * @param {string} value
  * @param {number} [height]
  */
 function length(value, height = 0) {
-  if (value?.endsWith('px')) return parseFloat(value)
-  if (value?.endsWith('%')) return (parseFloat(value) / 100) * height
-  return 0
+  const terms = /^calc\((.*)\)$/.exec(value)?.[1] ?? value
+  let total = 0
+  let sign = 1
+  for (const term of (terms || '').split(' ')) {
+    if (term === '+' || term === '-') sign = term === '-' ? -1 : 1
+    else if (term.endsWith('px')) total += sign * parseFloat(term)
+    else if (term.endsWith('%')) total += sign * (parseFloat(term) / 100) * height
+    else return 0
+  }
+  return total
 }
 
 /**
@@ -39,6 +46,10 @@ function length(value, height = 0) {
 function around(element) {
   return element.assignedSlot ?? element.parentElement ?? /** @type {ShadowRoot} */ (element.getRootNode()).host ?? null
 }
+
+/** Whether an element holds the absolute and fixed elements inside it, whatever its `position`. */
+const holds = (/** @type {CSSStyleDeclaration} */ style) =>
+  [style.transform, style.perspective, style.filter].some((value) => !!value && value !== 'none')
 
 /** A box the visitor can scroll up and down. */
 const scrollable = (/** @type {string} */ overflow) => overflow === 'auto' || overflow === 'scroll'
@@ -76,23 +87,33 @@ function moves(frame, view) {
   }
 
   const rootStyle = view.getComputedStyle(root)
-  // The window takes the root's overflow, or the body's where the root has none of its own.
-  const rootHasOwn = !!rootStyle.overflowY && rootStyle.overflowY !== 'visible'
+  // The window takes the root's overflow, or the body's where the root has none of its own in either direction.
+  const rootHasOwn = [rootStyle.overflowX, rootStyle.overflowY].some((value) => !!value && value !== 'visible')
   let position = own.position
   for (let box = around(frame); box && box !== root; box = around(box)) {
-    // Nothing around a fixed element moves it.
-    if (position === 'fixed') return found
     const style = view.getComputedStyle(box)
-    // An absolute element stays put when a box that does not contain it scrolls.
-    if (position === 'absolute' && (!style.position || style.position === 'static')) continue
+    // A fixed or absolute element stays put when a box that does not contain it scrolls.
+    if (position === 'fixed' && !holds(style)) continue
+    if (position === 'absolute' && !holds(style) && (!style.position || style.position === 'static')) continue
     position = style.position
     if ((box === doc.body && !rootHasOwn) || !scrollable(style.overflowY)) continue
-    const top = box.getBoundingClientRect().top + box.clientTop
-    const distance = needed(top + length(style.scrollPaddingTop, box.clientHeight), top + box.clientHeight)
+    const element = /** @type {HTMLElement} */ (box)
+    const rectangle = box.getBoundingClientRect()
+    // A zoomed or scaled box is measured in the window's pixels and scrolls in its own.
+    let scale = element.offsetHeight ? rectangle.height / element.offsetHeight : 1
+    if (!(Math.abs(scale - 1) > 0.01)) scale = 1
+    const top = rectangle.top + box.clientTop * scale
+    const distance = needed(
+      top + length(style.scrollPaddingTop, box.clientHeight) * scale,
+      top + box.clientHeight * scale,
+    )
     if (!distance) continue
-    const most = box.scrollHeight - box.clientHeight - box.scrollTop
-    edge -= Math.max(-box.scrollTop, Math.min(distance, most))
-    found.push([box, distance])
+    // A reversed column counts its scroll position up from 0 at the bottom, so it is never above 0.
+    const room = box.scrollHeight - box.clientHeight
+    const least = style.flexDirection === 'column-reverse' ? -room : 0
+    const target = Math.max(least, Math.min(box.scrollTop + distance / scale, least + room))
+    edge -= (target - box.scrollTop) * scale
+    found.push([box, distance / scale])
   }
   if (position === 'fixed') return found
 

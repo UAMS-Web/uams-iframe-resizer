@@ -209,6 +209,111 @@ describe('what is scrolled', () => {
     expect(window.scrollBy).not.toHaveBeenCalled()
   })
 
+  it("moves a box no further than it goes, and the window for the rest: upwards", () => {
+    const box = makeBox(0)
+    Object.defineProperty(box, 'scrollTop', { value: 30 })
+    ask(start(makeFrame(-100, { parent: box })))
+    expect(window.scrollBy.mock.calls).toEqual([[by(-70)]])
+  })
+
+  it('moves a box no further than it goes, and the window for the rest: downwards', () => {
+    const box = makeBox(400)
+    Object.defineProperty(box, 'scrollTop', { value: 1450 })
+    ask(start(makeFrame(1000, { parent: box })))
+    // The box has 50px left of the 200 it was asked for, which leaves the top at 950.
+    expect(window.scrollBy.mock.calls).toEqual([[by(250)]])
+  })
+
+  it('knows that a reversed column scrolls upwards from 0', () => {
+    const box = makeBox(0, { style: 'overflow-y: auto; display: flex; flex-direction: column-reverse' })
+    Object.defineProperty(box, 'scrollTop', { value: -100 })
+    ask(start(makeFrame(-300, { parent: box })))
+    expect(box.scrollBy.mock.calls).toEqual([[by(-300)]])
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it("scrolls a zoomed box in the box's own pixels", () => {
+    const box = makeBox(100)
+    box.getBoundingClientRect = () => ({ top: 100, height: 1000 })
+    Object.defineProperty(box, 'offsetHeight', { value: 500 })
+    // On screen the box runs from 100 to 1100, and a top at 1300 is 200 below it, plus 100 to show.
+    ask(start(makeFrame(1300, { parent: box })))
+    expect(box.scrollBy.mock.calls).toEqual([[by(150)]])
+  })
+
+  it("takes a percentage of a box's own height, and adds up a calc", () => {
+    const percent = makeBox(100, { style: 'overflow-y: auto; scroll-padding-top: 10%' })
+    ask(start(makeFrame(100, { parent: percent })))
+    expect(percent.scrollBy.mock.calls).toEqual([[by(-50)]])
+    const sum = makeBox(100, { style: 'overflow-y: scroll; scroll-padding-top: calc(10% + 20px)' })
+    ask(start(makeFrame(100, { parent: sum })))
+    expect(sum.scrollBy.mock.calls).toEqual([[by(-70)]])
+  })
+
+  it('shows no more than the room left under the margin', () => {
+    const box = makeBox(100)
+    Object.defineProperty(box, 'clientHeight', { value: 90 })
+    ask(start(makeFrame(300, { parent: box, style: 'scroll-margin-top: 30px' })))
+    expect(box.scrollBy.mock.calls).toEqual([[by(170)]])
+  })
+
+  it('does not animate a box for a visitor who asked for reduced motion', () => {
+    reduced = true
+    const box = makeBox(100)
+    ask(start(makeFrame(50, { parent: box })))
+    expect(box.scrollBy.mock.calls).toEqual([[by(-50, 'instant')]])
+  })
+
+  it('follows an absolute frame to the box that holds it and on out', () => {
+    const outer = makeBox(100)
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('style', 'position: relative')
+    outer.append(wrapper)
+    ask(start(makeFrame(50, { parent: wrapper, style: 'position: absolute' })))
+    expect(outer.scrollBy.mock.calls).toEqual([[by(-50)]])
+  })
+
+  it.each(['absolute', 'fixed'])('counts a transform as holding a %s frame', (position) => {
+    const box = makeBox(100)
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('style', 'transform: translateZ(0)')
+    box.append(wrapper)
+    ask(start(makeFrame(50, { parent: wrapper, style: `position: ${position}` })))
+    expect(box.scrollBy.mock.calls).toEqual([[by(-50)]])
+  })
+
+  it('scrolls nothing for a frame inside a fixed wrapper', () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('style', 'position: fixed')
+    document.body.append(wrapper)
+    ask(start(makeFrame(-500, { parent: wrapper })))
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it('finds the box around a slot', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shadow = host.attachShadow({ mode: 'open' })
+    const box = makeBox(100, { parent: shadow })
+    box.append(document.createElement('slot'))
+    const frame = makeFrame(50, { parent: host })
+    ask(start(frame))
+    expect(box.scrollBy.mock.calls).toEqual([[by(-50)]])
+  })
+
+  it.each(['overflow-y: clip', 'overflow-y: hidden; overflow-x: hidden'])('keeps a page stopped by %s', (style) => {
+    document.documentElement.setAttribute('style', style)
+    ask(start(makeFrame(-500)))
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it("does not take the body's overflow for the window's where the root has its own", () => {
+    document.documentElement.setAttribute('style', 'overflow-x: clip')
+    document.body.setAttribute('style', 'overflow: hidden')
+    ask(start(makeFrame(-500)))
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
   it('finds the box around a shadow root', () => {
     const box = makeBox(100)
     const host = document.createElement('div')

@@ -100,29 +100,85 @@ function o(e, t, n) {
 function s(e, t) {
 	return t.contentVisibility === "hidden" ? [] : e.tagName === "DETAILS" && !e.hasAttribute("open") ? Array.from(e.children).filter((e) => e.tagName === "SUMMARY").slice(0, 1) : e.childNodes;
 }
-function c(e, t) {
-	let n = -1e400;
-	for (let r of s(t, e.getComputedStyle(t))) {
-		if (r.nodeType === 3) {
-			if (!r.textContent || !r.textContent.trim()) continue;
+var c = () => ({
+	before: null,
+	left: -1e400,
+	right: -1e400
+});
+function l(e) {
+	let t = e.computedStyleMap?.();
+	return !!t && String(t.get("height")) === "auto" && /^(auto|0px)$/.test(String(t.get("min-height")));
+}
+var u = (...e) => Math.max(0, ...e) + Math.min(0, ...e);
+function d(e) {
+	let t = e.display || "block";
+	return /^(block|flow-root|list-item)$/.test(t) ? {
+		gap: 0,
+		collapses: !0
+	} : /flex$/.test(t) && e.flexDirection === "column" ? {
+		gap: parseFloat(e.rowGap) || 0,
+		collapses: !1
+	} : null;
+}
+function f(e, t, n, r) {
+	let i = d(e);
+	if (!r.before || !i || /^inline/.test(t.display)) return -1e400;
+	let a = parseFloat(t.marginTop) || 0, o = i.collapses ? u(a, r.before.margin) : a + r.before.margin, s = r.before.bottom + o + i.gap;
+	return /^(both|left|inline-start)$/.test(t.clear) && (s = Math.max(s, r.left)), /^(both|right|inline-end)$/.test(t.clear) && (s = Math.max(s, r.right)), n.top >= s - 1 ? -1e400 : s + n.height + (parseFloat(t.marginBottom) || 0);
+}
+function p(e, t, n, r) {
+	let i = -1e400;
+	for (let a of s(t, e.getComputedStyle(t))) {
+		if (a.nodeType === 3) {
+			if (!a.textContent || !a.textContent.trim()) continue;
 			let e = t.ownerDocument.createRange();
-			e.selectNodeContents(r);
-			let i = e.getBoundingClientRect?.();
-			i && i.height && (n = Math.max(n, i.bottom));
+			e.selectNodeContents(a);
+			let n = e.getBoundingClientRect?.();
+			n && n.height && (i = Math.max(i, n.bottom), r.before = {
+				bottom: n.bottom,
+				margin: 0
+			});
 			continue;
 		}
-		if (r.nodeType !== 1) continue;
-		let i = r, a = e.getComputedStyle(i);
-		if (a.display === "none" || a.position === "fixed") continue;
-		let o = i.getBoundingClientRect();
-		(o.width || o.height) && (n = Math.max(n, o.bottom + (parseFloat(a.marginBottom) || 0))), a.overflowY && a.overflowY !== "visible" || (n = Math.max(n, c(e, i)));
+		if (a.nodeType !== 1) continue;
+		let o = a, s = e.getComputedStyle(o);
+		if (s.display === "none" || s.position === "fixed") continue;
+		if (s.display === "contents") {
+			i = Math.max(i, p(e, o, n, r));
+			continue;
+		}
+		let m = o.getBoundingClientRect(), h = parseFloat(s.marginBottom) || 0, g = !!s.cssFloat && s.cssFloat !== "none", _ = !g && s.position !== "absolute", v = !1;
+		if (m.width || m.height) {
+			let e = m.bottom;
+			if (i = Math.max(i, e + h), s.position === "sticky" && s.bottom === "0px") {
+				let t = f(n, s, m, r);
+				t > -1e400 && (i = Math.max(i, t), e = t - h);
+			}
+			if (s.position === "relative" && (e -= parseFloat(s.top) || 0), g) {
+				let t = /right|inline-end/.test(s.cssFloat) ? "right" : "left";
+				r[t] = Math.max(r[t], e + h);
+			} else _ && !m.height && d(n)?.collapses ? r.before ? r.before.margin = u(r.before.margin, parseFloat(s.marginTop) || 0, h) : r.before = {
+				bottom: e,
+				margin: 0
+			} : _ && (r.before = {
+				bottom: e,
+				margin: h
+			}, v = !0);
+		}
+		if (!s.overflowY || s.overflowY === "visible") {
+			let t = c();
+			i = Math.max(i, p(e, o, s, t)), v && r.before && t.before && /^(block|list-item|)$/.test(s.display) && l(o) && !parseFloat(s.paddingBottom) && !parseFloat(s.borderBottomWidth) && Math.abs(t.before.bottom - m.bottom) < 1 && (r.before = {
+				bottom: r.before.bottom,
+				margin: u(h, t.before.margin)
+			});
+		}
 	}
-	return n;
+	return i;
 }
-function l(e) {
+function m(e) {
 	let t = e.defaultView, n = e.documentElement, r = e.body;
 	if (!t || !n || !r) return 0;
-	let i = c(t, r);
+	let i = p(t, r, t.getComputedStyle(r), c());
 	if (i === -1e400) return 0;
 	let a = 0;
 	for (let e of [r, n]) for (let n of [
@@ -133,7 +189,7 @@ function l(e) {
 	return Math.ceil(i + (t.scrollY || 0) + a);
 }
 // src/watch.js
-function u(e, t, n) {
+function h(e, t, n) {
 	let r = e.defaultView, i = !1, a;
 	function o() {
 		i || a !== void 0 || (a = t.requestAnimationFrame(() => {
@@ -163,12 +219,12 @@ function u(e, t, n) {
 		r.removeEventListener("resize", o), e.fonts?.removeEventListener?.("loadingdone", o);
 	};
 }
-function d(e, t, n) {
-	let r = () => n(l(e)), i = u(e, t, r);
+function g(e, t, n) {
+	let r = () => n(m(e)), i = h(e, t, r);
 	return r(), i;
 }
 // src/same-origin.js
-var f = {
+var _ = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n }) {
 		let r = e.ownerDocument.defaultView;
@@ -179,13 +235,13 @@ var f = {
 		} catch {
 			return null;
 		}
-		return { detach: d(i, r, n) };
+		return { detach: g(i, r, n) };
 	}
-}, p = "0.1.0";
-function m(e, t, n = {}) {
+}, v = "0.1.0";
+function y(e, t, n = {}) {
 	return a(e, t, {
 		...n,
-		sources: n.sources ?? [f]
+		sources: n.sources ?? [_]
 	});
 }
-export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, m as resize, f as sameOrigin, p as version };
+export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, y as resize, _ as sameOrigin, v as version };

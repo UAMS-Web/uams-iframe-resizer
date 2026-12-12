@@ -36,13 +36,79 @@ function shownChildren(parent, style) {
 }
 
 /**
+ * The normal flow of one box: where its last content ends, with the margin below it, and how low its floats
+ * reach. It is kept to place what is stuck to the bottom.
+ *
+ * @typedef {{ before: { bottom: number, margin: number } | null, left: number, right: number }} Flow
+ */
+
+/** @returns {Flow} */
+const emptyFlow = () => ({ before: null, left: -Infinity, right: -Infinity })
+
+/**
+ * Whether a box's height comes from its content, so that a margin below its last child passes out of it. A
+ * box with a set height keeps that margin inside. Firefox gives no way to tell, and there it is kept.
+ *
+ * @param {any} element
+ */
+function sizedByContent(element) {
+  const values = element.computedStyleMap?.()
+  return !!values && String(values.get('height')) === 'auto' && /^(auto|0px)$/.test(String(values.get('min-height')))
+}
+
+/** Adjoining vertical margins in block layout become one. @param {...number} margins */
+const collapse = (...margins) => Math.max(0, ...margins) + Math.min(0, ...margins)
+
+/**
+ * Where the next sibling starts in a box that stacks its children, or null in one that does not.
+ *
+ * @param {CSSStyleDeclaration} style The box's.
+ * @returns {{ gap: number, collapses: boolean } | null}
+ */
+function stacking(style) {
+  const display = style.display || 'block'
+  if (/^(block|flow-root|list-item)$/.test(display)) return { gap: 0, collapses: true }
+  if (/flex$/.test(display) && style.flexDirection === 'column') {
+    return { gap: parseFloat(style.rowGap) || 0, collapses: false }
+  }
+  return null
+}
+
+/**
+ * The lowest edge an element stuck to the bottom would have at its own place, after the content before it.
+ * In a frame shorter than the page it is drawn higher, over that content, and its box alone would leave its
+ * height out. The answer does not depend on the frame's height, as long as that content does not.
+ *
+ * @param {CSSStyleDeclaration} box The containing box's style.
+ * @param {CSSStyleDeclaration} style The stuck element's.
+ * @param {DOMRect} rect The stuck element's.
+ * @param {Flow} flow
+ * @returns {number} Or `-Infinity` when the element is where it belongs.
+ */
+function atItsPlace(box, style, rect, flow) {
+  const stack = stacking(box)
+  // An inline box shares its line with what is before it.
+  if (!flow.before || !stack || /^inline/.test(style.display)) return -Infinity
+  const top = parseFloat(style.marginTop) || 0
+  const margins = stack.collapses ? collapse(top, flow.before.margin) : top + flow.before.margin
+  let start = flow.before.bottom + margins + stack.gap
+  if (/^(both|left|inline-start)$/.test(style.clear)) start = Math.max(start, flow.left)
+  if (/^(both|right|inline-end)$/.test(style.clear)) start = Math.max(start, flow.right)
+  if (rect.top >= start - 1) return -Infinity
+  return start + rect.height + (parseFloat(style.marginBottom) || 0)
+}
+
+/**
  * The lowest edge, in viewport coordinates, reached by the content of `parent`.
  *
  * @param {Window} win
  * @param {Element} parent
+ * @param {CSSStyleDeclaration} box The style of the box that lays the content out: the parent's, or its
+ *   ancestor's when the parent is `display: contents`.
+ * @param {Flow} flow
  * @returns {number}
  */
-function lowestContent(win, parent) {
+function lowestContent(win, parent, box, flow) {
   let lowest = -Infinity
   for (const node of shownChildren(parent, win.getComputedStyle(parent))) {
     if (node.nodeType === 3) {
@@ -51,7 +117,10 @@ function lowestContent(win, parent) {
       range.selectNodeContents(node)
       // A range has no box where no layout engine runs, such as in a test DOM.
       const rect = range.getBoundingClientRect?.()
-      if (rect && rect.height) lowest = Math.max(lowest, rect.bottom)
+      if (rect && rect.height) {
+        lowest = Math.max(lowest, rect.bottom)
+        flow.before = { bottom: rect.bottom, margin: 0 }
+      }
       continue
     }
     if (node.nodeType !== 1) continue
@@ -59,13 +128,56 @@ function lowestContent(win, parent) {
     const style = win.getComputedStyle(element)
     // A fixed element is placed against the frame, so its position follows the frame's height.
     if (style.display === 'none' || style.position === 'fixed') continue
+    if (style.display === 'contents') {
+      lowest = Math.max(lowest, lowestContent(win, element, box, flow))
+      continue
+    }
     const rect = element.getBoundingClientRect()
+    const margin = parseFloat(style.marginBottom) || 0
+    const floated = !!style.cssFloat && style.cssFloat !== 'none'
+    const inFlow = !floated && style.position !== 'absolute'
+    let placed = false
     if (rect.width || rect.height) {
-      lowest = Math.max(lowest, rect.bottom + (parseFloat(style.marginBottom) || 0))
+      let bottom = rect.bottom
+      lowest = Math.max(lowest, bottom + margin)
+      if (style.position === 'sticky' && style.bottom === '0px') {
+        const own = atItsPlace(box, style, rect, flow)
+        if (own > -Infinity) {
+          lowest = Math.max(lowest, own)
+          bottom = own - margin
+        }
+      }
+      // A relative offset moves the box and not what follows it.
+      if (style.position === 'relative') bottom -= parseFloat(style.top) || 0
+      if (floated) {
+        const side = /right|inline-end/.test(style.cssFloat) ? 'right' : 'left'
+        flow[side] = Math.max(flow[side], bottom + margin)
+      } else if (inFlow && !rect.height && stacking(box)?.collapses) {
+        // An empty block's margins join the ones around it, and its own are already above it.
+        if (flow.before) flow.before.margin = collapse(flow.before.margin, parseFloat(style.marginTop) || 0, margin)
+        else flow.before = { bottom, margin: 0 }
+      } else if (inFlow) {
+        flow.before = { bottom, margin }
+        placed = true
+      }
     }
     // Content inside a clipping or scrolling box does not add to the page's height.
     if (!style.overflowY || style.overflowY === 'visible') {
-      lowest = Math.max(lowest, lowestContent(win, element))
+      const inner = emptyFlow()
+      lowest = Math.max(lowest, lowestContent(win, element, style, inner))
+      // The last child's bottom margin passes through a block with nothing below the child.
+      if (
+        placed &&
+        flow.before &&
+        inner.before &&
+        /^(block|list-item|)$/.test(style.display) &&
+        sizedByContent(element) &&
+        !parseFloat(style.paddingBottom) &&
+        !parseFloat(style.borderBottomWidth) &&
+        Math.abs(inner.before.bottom - rect.bottom) < 1
+      ) {
+        flow.before = { bottom: flow.before.bottom, margin: collapse(margin, inner.before.margin) }
+      }
     }
   }
   return lowest
@@ -81,7 +193,7 @@ export function measureHeight(doc) {
   const body = doc.body
   if (!win || !root || !body) return 0
 
-  const content = lowestContent(win, body)
+  const content = lowestContent(win, body, win.getComputedStyle(body), emptyFlow())
   if (content === -Infinity) return 0
 
   // Below the last content come the body's and the root's own bottom edges.

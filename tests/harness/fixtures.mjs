@@ -20,6 +20,12 @@ export const LAYOUTS = {
   floated: { needed: 500, body: block(500, 'float:left;width:10px') },
   'fixed-footer': { needed: 400, body: `${block(400)}${block(50, 'position:fixed;bottom:0;width:100%')}` },
   'sticky-footer': { needed: 440, body: `${block(400)}${block(40, 'position:sticky;bottom:0')}` },
+  // The body is as tall as the frame, so a reading that takes the frame's height climbs here.
+  'sticky-footer-full-height': {
+    needed: 356,
+    style: 'html,body{height:100%}body{margin:8px}',
+    body: `${block(300)}${block(40, 'position:sticky;bottom:0')}`,
+  },
   'collapsing-margins': { needed: 180, body: block(100, 'margin:40px 0') },
   'late-image': { needed: 500, body: `${block(100)}<img src="/late.svg" style="display:block" alt="">` },
   zoomed: { needed: 600, style: 'html{zoom:1.5}', body: block(400) },

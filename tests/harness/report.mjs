@@ -1,5 +1,5 @@
 // Turns what the parent posted into the results document.
-import { BUDGET, budgetFailures, childFailures, controlHolds, judgeRun, readingHolds, TOLERANCE } from './evaluate.mjs'
+import { BUDGET, budgetFailures, childFailures, controlHolds, judgeRun, optionFailures, readingHolds, TOLERANCE } from './evaluate.mjs'
 import { LAYOUTS } from './fixtures.mjs'
 
 const table = (head, rows) =>
@@ -21,7 +21,11 @@ export function browserName({ brands, userAgent }) {
 export function report(results, { date, system, headed }) {
   const held = controlHolds(results.runs)
   const viewport = Object.keys(LAYOUTS).filter((layout) => LAYOUTS[layout].viewport)
-  const failures = [...childFailures(results.runs, viewport), ...budgetFailures(results.cost)]
+  const failures = [
+    ...childFailures(results.runs, viewport),
+    ...budgetFailures(results.cost),
+    ...optionFailures(results.runs, results.native),
+  ]
   const ok = held && !failures.length
   const shown = (s) => {
     const height = s.verdict === 'unsettled' ? `still changing at ${s.height}` : s.height

@@ -49,7 +49,8 @@ function formUrl(origin, query) {
  * Frames one form under one way of sizing.
  *
  * `sizing` is `core` (the resizer), `native` (`frame-sizing: content-height`), `native+attr`,
- * `native+css`, `native+script` (an explicit height as well), `native+core` (both), or `fixed`.
+ * `native+css`, `native+script` (an explicit height as well), `native+core` (both), `option` (the resizer
+ * with its native sizing option, over a starting height of 250px), or `fixed`.
  */
 async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
   stage.textContent = ''
@@ -61,7 +62,7 @@ async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
   if (sizing.startsWith('native')) frame.style.setProperty('frame-sizing', 'content-height')
   if (sizing === 'native+attr') frame.setAttribute('height', '250')
   if (sizing === 'native+css') frame.style.height = '250px'
-  if (sizing === 'fixed') frame.style.height = '250px'
+  if (sizing === 'fixed' || sizing === 'option') frame.style.height = '250px'
   stage.append(frame, below)
   if (query.steps) {
     const above = document.createElement('div')
@@ -84,7 +85,7 @@ async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
   frame.src = formUrl(origin, query)
   // The parent script starts after the form, and its child script, are already there.
   if (parentLate) await load.then(() => sleep(500))
-  if (sizing === 'core' || sizing === 'native+core') {
+  if (sizing === 'core' || sizing === 'native+core' || sizing === 'option') {
     const message = {
       name: 'harness-message',
       attach: ({ size }) => ({ detach() {}, message: (data) => size(data.height) }),
@@ -92,6 +93,7 @@ async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
     handle = resize(frame, origin, {
       timeout: 3000,
       onStateChange: (state) => states.push(state),
+      ...(sizing === 'option' ? { nativeSizing: true } : {}),
       ...(query.post ? { sources: [message] } : {}),
     })
   }
@@ -144,7 +146,8 @@ async function run(scenario) {
     }
     addEventListener('message', count)
     tell(frame, action.do)
-    const after = await settle(recording, since)
+    // The browser throttles a frame that is off the screen, which can report a change after most of a second.
+    const after = await settle(recording, since, scenario.offscreen ? { quiet: 2000 } : {})
     removeEventListener('message', count)
     result.stages.push({
       name: action.do,
@@ -228,6 +231,16 @@ function scenarios() {
   child('child/off-screen', { query: {}, offscreen: true, actions: plain })
   child('steady/child', { needed: 700, query: { layout: 'steady' } })
   child('child/other-site', { origin: 'site', query: {}, actions: plain })
+  // The resizer's native sizing option, framed from another origin, over a starting height of 250px.
+  const option = (id, rest) => add(`option/${id}`, { sizing: 'option', ...rest })
+  option('meta', { query: { meta: 'star', request: '1' }, actions: change })
+  for (const meta of ['', 'other']) {
+    option(`no-opt-in-${meta || 'none'}`, { needed: 250, query: { meta, request: '1' } })
+  }
+  option('child-script', { query: { meta: 'star', request: '0', child: '1' }, actions: change })
+  option('child-no-meta', { query: { child: '1' }, actions: change })
+  option('off-screen', { query: { meta: 'star', request: '1' }, offscreen: true, actions: change })
+  option('late-image', { needed: LAYOUTS['late-image'].needed, query: { layout: 'late-image', meta: 'star' } })
   for (const [origin, sizing] of [
     ['same', 'core'],
     ['cross', 'native'],
@@ -252,6 +265,12 @@ function scenarios() {
       })
     }
     child(`steps/${mode}/child`, { needed: STEPS.one, query: { steps: mode }, actions: steps })
+    add(`option/steps-${mode}`, {
+      sizing: 'option',
+      needed: STEPS.one,
+      query: { steps: mode, meta: 'star', request: '1' },
+      actions: steps,
+    })
   }
   for (const size of ['small', 'large']) {
     for (const [origin, sizing] of [

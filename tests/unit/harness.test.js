@@ -4,6 +4,7 @@ import {
   BUDGETED,
   budgetFailures,
   childFailures,
+  optionFailures,
   controlHolds,
   judge,
   judgeRun,

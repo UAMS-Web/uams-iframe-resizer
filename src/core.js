@@ -10,6 +10,7 @@
  * @typedef {object} SourceContext
  * @property {HTMLIFrameElement} frame The frame to size.
  * @property {string} origin The origin allowed for the frame.
+ * @property {number} maxHeight The tallest content height the frame may be given, in CSS pixels.
  * @property {(height: number) => void} size Sets the frame's content height in CSS pixels and marks the
  *   frame answered. Calls made after the source is detached are ignored.
  * @property {() => void} answer Marks the frame answered without setting a height, for a source that leaves
@@ -42,6 +43,8 @@
  *   Default 10000.
  * @property {number} [maxHeight] The tallest content height the frame is given, in CSS pixels. Default 20000.
  *   A page with more scrolls inside the frame.
+ * @property {boolean} [nativeSizing] Let the browser size a frame whose page opted in to
+ *   `frame-sizing: content-height`, where the browser supports it. Off by default.
  * @property {(state: FrameState, previous: FrameState, frame: HTMLIFrameElement) => void} [onStateChange]
  *   Called once for each change of state, which for a same-origin frame can be before `resize` returns.
  * @property {SizingSource[]} [sources] Sources to try, in order. Defaults to the built-in ones.
@@ -63,6 +66,21 @@ const MAX_TIMEOUT = 2147483647
 const handles = new WeakMap()
 
 /**
+ * What a frame's `height` holds besides its content.
+ *
+ * @param {HTMLIFrameElement} frame
+ */
+export function boxExtra(frame) {
+  const style = /** @type {Window} */ (frame.ownerDocument.defaultView).getComputedStyle(frame)
+  if (style.boxSizing !== 'border-box') return 0
+  let extra = 0
+  for (const property of ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width']) {
+    extra += parseFloat(style.getPropertyValue(property)) || 0
+  }
+  return extra
+}
+
+/**
  * @param {string} origin
  * @returns {string}
  */
@@ -82,8 +100,8 @@ function normalizeOrigin(origin) {
 /**
  * Starts sizing one frame. Calling it again for the same frame tears the earlier call down first.
  *
- * The script sets the frame's `height` style and nothing else. It never changes scrolling, focus or any
- * attribute such as `title`, `tabindex` or ARIA.
+ * The script sets the frame's `height` style, and with native sizing `frame-sizing` and `max-height` too. It
+ * never changes scrolling, focus or any attribute such as `title`, `tabindex` or ARIA.
  *
  * @param {HTMLIFrameElement} frame
  * @param {string} origin The only origin whose messages may size the frame.
@@ -154,14 +172,7 @@ export function createResizer(frame, origin, options) {
 
   /** @param {number} height */
   function applyHeight(height) {
-    const style = view.getComputedStyle(frame)
-    let extra = 0
-    if (style.boxSizing === 'border-box') {
-      for (const property of ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width']) {
-        extra += parseFloat(style.getPropertyValue(property)) || 0
-      }
-    }
-    const value = `${Math.ceil(Math.min(height, maxHeight) + extra)}px`
+    const value = `${Math.ceil(Math.min(height, maxHeight) + boxExtra(frame))}px`
     applied = true
     if (frame.style.getPropertyValue('height') !== value) frame.style.setProperty('height', value)
   }
@@ -178,6 +189,7 @@ export function createResizer(frame, origin, options) {
       const attached = candidate.attach({
         frame,
         origin: allowed,
+        maxHeight,
         size(height) {
           if (destroyed || mine !== cycle) return
           if (!Number.isFinite(height) || height <= 0) return

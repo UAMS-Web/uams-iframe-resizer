@@ -100,59 +100,73 @@ function o(e, t, n) {
 function s(e, t) {
 	return t.contentVisibility === "hidden" ? [] : e.tagName === "DETAILS" && !e.hasAttribute("open") ? Array.from(e.children).filter((e) => e.tagName === "SUMMARY").slice(0, 1) : e.childNodes;
 }
-function c(e, t) {
-	let n = e.getComputedStyle(t), r = n.display || "block";
-	return /^(block|flow-root|list-item)$/.test(r) ? {
+var c = () => ({
+	before: null,
+	float: -1e400
+}), l = (...e) => Math.max(0, ...e) + Math.min(0, ...e);
+function u(e) {
+	let t = e.display || "block";
+	return /^(block|flow-root|list-item)$/.test(t) ? {
 		gap: 0,
 		collapses: !0
-	} : /flex$/.test(r) && n.flexDirection === "column" ? {
-		gap: parseFloat(n.rowGap) || 0,
+	} : /flex$/.test(t) && e.flexDirection === "column" ? {
+		gap: parseFloat(e.rowGap) || 0,
 		collapses: !1
 	} : null;
 }
-function l(e, t, n, r, i) {
-	let a = i && c(e, t);
-	if (!i || !a) return -1e400;
-	let o = parseFloat(n.marginTop) || 0, s = a.collapses ? Math.max(0, o, i.margin) + Math.min(0, o, i.margin) : o + i.margin, l = i.bottom + s + a.gap;
-	return r.top >= l - 1 ? -1e400 : l + r.height + (parseFloat(n.marginBottom) || 0);
+function d(e, t, n, r) {
+	let i = u(e);
+	if (!r.before || !i || /^inline/.test(t.display)) return -1e400;
+	let a = parseFloat(t.marginTop) || 0, o = i.collapses ? l(a, r.before.margin) : a + r.before.margin, s = r.before.bottom + o + i.gap;
+	return t.clear && t.clear !== "none" && (s = Math.max(s, r.float)), n.top >= s - 1 ? -1e400 : s + n.height + (parseFloat(t.marginBottom) || 0);
 }
-function u(e, t) {
-	let n = -1e400, r = null;
-	for (let i of s(t, e.getComputedStyle(t))) {
-		if (i.nodeType === 3) {
-			if (!i.textContent || !i.textContent.trim()) continue;
+function f(e, t, n, r) {
+	let i = -1e400;
+	for (let a of s(t, e.getComputedStyle(t))) {
+		if (a.nodeType === 3) {
+			if (!a.textContent || !a.textContent.trim()) continue;
 			let e = t.ownerDocument.createRange();
-			e.selectNodeContents(i);
-			let a = e.getBoundingClientRect?.();
-			a && a.height && (n = Math.max(n, a.bottom), r = {
-				bottom: a.bottom,
+			e.selectNodeContents(a);
+			let n = e.getBoundingClientRect?.();
+			n && n.height && (i = Math.max(i, n.bottom), r.before = {
+				bottom: n.bottom,
 				margin: 0
 			});
 			continue;
 		}
-		if (i.nodeType !== 1) continue;
-		let a = i, o = e.getComputedStyle(a);
-		if (o.display === "none" || o.position === "fixed") continue;
-		let s = a.getBoundingClientRect();
-		if (s.width || s.height) {
-			let i = parseFloat(o.marginBottom) || 0, a = s.bottom;
-			if (n = Math.max(n, a + i), o.position === "sticky" && o.bottom === "0px") {
-				let c = l(e, t, o, s, r);
-				c > -1e400 && (n = Math.max(n, c), a = c - i);
+		if (a.nodeType !== 1) continue;
+		let o = a, s = e.getComputedStyle(o);
+		if (s.display === "none" || s.position === "fixed") continue;
+		if (s.display === "contents") {
+			i = Math.max(i, f(e, o, n, r));
+			continue;
+		}
+		let p = o.getBoundingClientRect(), m = parseFloat(s.marginBottom) || 0, h = !!s.cssFloat && s.cssFloat !== "none", g = !h && s.position !== "absolute", _ = !1;
+		if (p.width || p.height) {
+			let e = p.bottom;
+			if (i = Math.max(i, e + m), s.position === "sticky" && s.bottom === "0px") {
+				let t = d(n, s, p, r);
+				t > -1e400 && (i = Math.max(i, t), e = t - m);
 			}
-			o.position === "absolute" || o.cssFloat && o.cssFloat !== "none" || (r = {
-				bottom: a,
-				margin: i
+			s.position === "relative" && (e -= parseFloat(s.top) || 0), h ? r.float = Math.max(r.float, e + m) : g && !p.height && r.before && u(n)?.collapses ? r.before.margin = l(r.before.margin, parseFloat(s.marginTop) || 0, m) : g && (r.before = {
+				bottom: e,
+				margin: m
+			}, _ = !0);
+		}
+		if (!s.overflowY || s.overflowY === "visible") {
+			let t = c();
+			i = Math.max(i, f(e, o, s, t)), _ && r.before && t.before && /^(block|list-item|)$/.test(s.display) && !parseFloat(s.paddingBottom) && !parseFloat(s.borderBottomWidth) && Math.abs(t.before.bottom - p.bottom) < 1 && (r.before = {
+				bottom: r.before.bottom,
+				margin: l(m, t.before.margin)
 			});
 		}
-		o.overflowY && o.overflowY !== "visible" || (n = Math.max(n, u(e, a)));
 	}
-	return n;
+	return i;
 }
-function d(e) {
+function p(e) {
 	let t = e.defaultView, n = e.documentElement, r = e.body;
 	if (!t || !n || !r) return 0;
-	let i = u(t, r);
+	let i = f(t, r, t.getComputedStyle(r), c());
 	if (i === -1e400) return 0;
 	let a = 0;
 	for (let e of [r, n]) for (let n of [
@@ -163,7 +177,7 @@ function d(e) {
 	return Math.ceil(i + (t.scrollY || 0) + a);
 }
 // src/watch.js
-function f(e, t, n) {
+function m(e, t, n) {
 	let r = e.defaultView, i = !1, a;
 	function o() {
 		i || a !== void 0 || (a = t.requestAnimationFrame(() => {
@@ -193,12 +207,12 @@ function f(e, t, n) {
 		r.removeEventListener("resize", o), e.fonts?.removeEventListener?.("loadingdone", o);
 	};
 }
-function p(e, t, n) {
-	let r = () => n(d(e)), i = f(e, t, r);
+function h(e, t, n) {
+	let r = () => n(p(e)), i = m(e, t, r);
 	return r(), i;
 }
 // src/same-origin.js
-var m = {
+var g = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n }) {
 		let r = e.ownerDocument.defaultView;
@@ -209,13 +223,13 @@ var m = {
 		} catch {
 			return null;
 		}
-		return { detach: p(i, r, n) };
+		return { detach: h(i, r, n) };
 	}
-}, h = "0.1.0";
-function g(e, t, n = {}) {
+}, _ = "0.1.0";
+function v(e, t, n = {}) {
 	return a(e, t, {
 		...n,
-		sources: n.sources ?? [m]
+		sources: n.sources ?? [g]
 	});
 }
-export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, g as resize, m as sameOrigin, h as version };
+export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, v as resize, g as sameOrigin, _ as version };

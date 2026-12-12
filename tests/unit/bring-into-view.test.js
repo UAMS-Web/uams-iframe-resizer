@@ -350,6 +350,221 @@ describe('what is scrolled', () => {
   })
 })
 
+describe('a load while the visitor uses the frame', () => {
+  let active
+
+  beforeEach(() => {
+    active = true
+    window.navigator.userActivation = {
+      get hasBeenActive() {
+        return active
+      },
+    }
+  })
+
+  afterEach(() => {
+    delete window.navigator.userActivation
+    delete window.IntersectionObserver
+    delete window.ResizeObserver
+  })
+
+  function load(frame) {
+    frame.dispatchEvent(new Event('load'))
+  }
+
+  /** A frame the resizer is on, with focus in it, whose top is above the window. */
+  function focused(top = -100, options = { bringIntoViewOnLoad: true }, parent = document.body) {
+    const frame = makeFrame(top, { parent })
+    frame.getBoundingClientRect = () => ({ top, bottom: top + 400, height: 400 })
+    start(frame, options)
+    // The form arriving, which is never a step.
+    load(frame)
+    frame.focus()
+    return frame
+  }
+
+  /** Stands in for the browser's two observers, which the test page lacks. */
+  function observed() {
+    const made = {}
+    for (const name of ['ResizeObserver', 'IntersectionObserver']) {
+      window[name] = class {
+        constructor(callback) {
+          made[name] = this
+          this.say = (isIntersecting) => callback([{ isIntersecting }])
+          this.observe = vi.fn()
+          this.disconnect = vi.fn()
+        }
+      }
+    }
+    return { places: () => made.IntersectionObserver, sizes: () => made.ResizeObserver }
+  }
+
+  it('brings the top back without any message from the form', () => {
+    load(focused())
+    expect(window.scrollBy.mock.calls).toEqual([[by(-100)]])
+  })
+
+  it('works in a browser that does not report whether the visitor has interacted', () => {
+    delete window.navigator.userActivation
+    load(focused())
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('finds focus inside a shadow root', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    load(focused(-100, { bringIntoViewOnLoad: true }, host.attachShadow({ mode: 'open' })))
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the option is off', () => focused(-100, { bringIntoView: true })],
+    ['the visitor has not interacted', () => ((active = false), focused())],
+    ['focus is elsewhere', () => {
+      const frame = focused()
+      const button = document.createElement('button')
+      document.body.append(button)
+      button.focus()
+      return frame
+    }],
+    ['the frame is all above the screen', () => focused(-400)],
+    ['the frame is all under a header', () => (document.documentElement.style.setProperty('scroll-padding-top', '100px'), focused(-300))],
+    ['the frame is all below the screen', () => focused(window.innerHeight)],
+    ['the top is already in view', () => focused(10)],
+  ])('moves nothing when %s', (_, make) => {
+    load(make())
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it('never takes the form arriving for a step', () => {
+    const frame = makeFrame(-100)
+    frame.getBoundingClientRect = () => ({ top: -100, bottom: 300, height: 400 })
+    start(frame, { bringIntoViewOnLoad: true })
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['takes the load after the page finished for a step', {}, 1],
+    ['still waits for a lazy frame to arrive', { loading: 'lazy' }, 0],
+  ])('%s', (_, attributes, calls) => {
+    Object.defineProperty(document, 'readyState', { configurable: true, value: 'loading' })
+    const frame = makeFrame(-100)
+    for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, value)
+    frame.getBoundingClientRect = () => ({ top: -100, bottom: 300, height: 400 })
+    Object.defineProperty(frame, 'contentDocument', { configurable: true, value: null })
+    start(frame, { bringIntoViewOnLoad: true })
+    window.dispatchEvent(new Event('load'))
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(calls)
+    delete document.readyState
+  })
+
+  it('judges where the frame was before this load resized it', () => {
+    let height = 1500
+    const sizing = {
+      name: 'shrinks',
+      attach() {
+        height = 300
+        return { detach() {} }
+      },
+    }
+    const frame = makeFrame(-1200)
+    frame.getBoundingClientRect = () => ({ top: -1200, bottom: -1200 + height, height })
+    start(frame, { bringIntoViewOnLoad: true, sources: [sizing] })
+    height = 1500
+    load(frame)
+    height = 1500
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [999, 1],
+    [1000, 0],
+  ])('counts a frame scrolled off the screen %sms ago as on it: %s scroll', (ago, calls) => {
+    const { places } = observed()
+    const frame = focused()
+    places().say(true)
+    places().say(false)
+    vi.advanceTimersByTime(ago)
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(calls)
+  })
+
+  it.each([
+    [9999, 1],
+    [10000, 0],
+  ])('counts a frame that shrank off the screen %sms ago as on it: %s scroll', (ago, calls) => {
+    const { places, sizes } = observed()
+    const frame = focused()
+    places().say(true)
+    sizes().say()
+    places().say(false)
+    vi.advanceTimersByTime(ago)
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(calls)
+  })
+
+  it('takes a frame back on screen as no longer shrunk away', () => {
+    const { places, sizes } = observed()
+    const frame = focused()
+    places().say(true)
+    sizes().say()
+    places().say(false)
+    vi.advanceTimersByTime(200)
+    places().say(true)
+    places().say(false)
+    vi.advanceTimersByTime(1000)
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it('reads the scroll padding at the load, whatever the observer says', () => {
+    const { places, sizes } = observed()
+    const frame = focused(-340)
+    places().say(true)
+    document.documentElement.style.setProperty('scroll-padding-top', '100px')
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    handles[0].destroy()
+    expect(places().disconnect).toHaveBeenCalled()
+    expect(sizes().disconnect).toHaveBeenCalled()
+  })
+
+  it('waits for a frame not yet added to arrive', () => {
+    const frame = makeFrame(-100)
+    frame.getBoundingClientRect = () => ({ top: -100, bottom: 300, height: 400 })
+    Object.defineProperty(frame, 'isConnected', { configurable: true, value: false })
+    start(frame, { bringIntoViewOnLoad: true })
+    delete frame.isConnected
+    frame.focus()
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+    load(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('scrolls once when the new step also asks', () => {
+    const frame = focused(-100, { bringIntoView: true, bringIntoViewOnLoad: true })
+    load(frame)
+    ask(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops with the resizer', () => {
+    const frame = focused()
+    handles[0].destroy()
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+})
+
 describe('the call in the form', () => {
   function page({ framed = true, ancestor } = {}) {
     const sent = []

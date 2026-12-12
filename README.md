@@ -42,6 +42,7 @@ The script adds that one global, uses no `eval` and adds no `script` or `style` 
 | `options.maxHeight` | The tallest content height the frame is given, in CSS pixels. Default 20000. A longer page scrolls inside the frame. |
 | `options.onStateChange` | Called as `(state, previous, frame)` once for each change of state. |
 | `options.bringIntoView` | Scroll the page to the frame when [the form asks](#bringing-a-frame-into-view). Default `false`. |
+| `options.bringIntoViewOnLoad` | Scroll the page to the frame when it [loads a page while the visitor uses it](#when-the-forms-page-cannot-be-changed), which needs nothing from the form. Default `false`. |
 | `options.nativeSizing` | Let the browser size a frame whose page [opted in](#native-sizing), where the browser supports it. Default `false`. |
 | `options.sources` | Sizing sources to try in order. The first that accepts the frame is the only one applied. The default is `[sameOrigin, childProtocol]`, and with `nativeSizing` it is `[sameOrigin, nativeSizing]`. The ES module build exports all three, and a list given here replaces the default whatever the option says. |
 
@@ -59,7 +60,7 @@ A frame reports `no-answer` once: a page that loads after the time has run out d
 
 ### What the script does not touch
 
-It sets the frame's `height` style and nothing else, except under [native sizing](#native-sizing). It scrolls the page only for a form that asks to be [brought into view](#bringing-a-frame-into-view), and never turns off the page's or the frame's scrolling, so a frame that never answers stays reachable. It never moves focus, and leaves `title`, `tabindex` and ARIA attributes as the page gave them.
+It sets the frame's `height` style and nothing else, except under [native sizing](#native-sizing). It scrolls the page only where the host turns that on, for a form that asks to be [brought into view](#bringing-a-frame-into-view) or a [step that loads a new page](#when-the-forms-page-cannot-be-changed), and never turns off the page's or the frame's scrolling, so a frame that never answers stays reachable. It never moves focus, and leaves `title`, `tabindex` and ARIA attributes as the page gave them.
 
 ### Sizing a same-origin frame
 
@@ -117,6 +118,52 @@ uamsIframeResize(frame, 'https://forms.example.org', { bringIntoView: true })
 | With the option off | The resizer scrolls nothing. This does not stop a form using the browser's own `scrollIntoView`, which in Chrome can move the host page from inside a frame. |
 | A same-origin frame | Needs the child script for the call, like any other. |
 | Not handled | A scrolling box inside a closed shadow root that the frame is slotted into, a page without a doctype that scrolls its `body` rather than the window, and a frame inside a `position: sticky` element that is stuck, which stays where it is while the page scrolls. |
+
+## When the form's page cannot be changed
+
+Who controls a form's page differs from form to form: the same site, another team, an outside vendor or a hosted service. What the resizer can do depends on what that page already is:
+
+| The form's page | Height | A new step |
+| --- | --- | --- |
+| On the host page's own origin | Sized by the parent, with nothing added. | `bringIntoViewOnLoad`, where the step loads a new page. |
+| Carries the child script | Sized. | The form calls `bringIntoView()`, or `bringIntoViewOnLoad` covers a step that loads a new page. |
+| Carries only the [native sizing](#native-sizing) meta tag | Sized with `nativeSizing`, in browsers that support it. | `bringIntoViewOnLoad`, where the step loads a new page. |
+| Carries none of these, and each step is a new page | Stays at the height the host gives the frame, and scrolls inside it. | `bringIntoViewOnLoad`. |
+| Carries none of these, and changes step on the same page | Stays at the host's height. | Nothing: the host page gets no signal. |
+| Refuses to be framed (`X-Frame-Options` or `frame-ancestors`) | Nothing: the browser shows no form. | Nothing. |
+
+For a form that cannot be sized, the host chooses the frame's height, in CSS, to suit that form, and keeps a link that opens the form in its own tab. A frame that reports `no-answer` may be a form that works and merely carries no script, or one the browser refused to show: the page around it cannot tell which.
+
+With `bringIntoViewOnLoad`, a load scrolls the page as [`bringIntoView`](#bringing-a-frame-into-view) does, and only where all of these hold:
+
+| Condition | Why |
+| --- | --- |
+| The form has already arrived | The first page in a frame is not a step, however long it takes and whatever it focuses. While the host page is still loading or the frame is still blank, the resizer takes the first load it sees as that arrival, until the host page finishes loading. Call it then, or as the frame is added, before or after. |
+| Keyboard focus is in the frame | It is after a visitor submits a step or follows a link inside the form, and not once they have clicked elsewhere on the host page. |
+| The visitor has interacted with the page | A form that reloads itself before anyone has touched the page moves nothing. Where a browser does not report this, the condition is not applied. |
+| The frame is on screen | A visitor who has scrolled away is left alone, from a second after the frame leaves the screen. A frame wholly under the page's `scroll-padding-top` is off screen. A frame that left because it shrank, as for a shorter step, counts for ten seconds more. |
+
+What the host page cannot see, and so does not handle:
+
+- **Why the frame loaded.** A form that reloads itself while the visitor is in it, such as to renew a session, is treated as a new step.
+- **When the visitor pressed the button.** A step is scrolled to when it has finished loading, so one slow to finish can pull back a visitor who has already scrolled down to read it.
+- **The arrival of a `loading="lazy"` frame.** Where the resizer is called after such a frame has loaded and before the host page has, the first step is taken for the arrival.
+- **A step that sends the frame to a page on the host page's own site.** Chrome takes focus out of the frame, so nothing moves.
+
+### Deciding what to do about a form
+
+To find which row a form is in, frame it on a test page with `nativeSizing` on and watch its state in Chrome or Edge 154 or later: `answered` means it can be sized as it is. A browser that refuses to frame it says so in its console. Then:
+
+**Ask whoever controls the form's page** for what is missing, in this order:
+
+1. Permission to be framed, where it is refused: a `Content-Security-Policy` `frame-ancestors` header that names the host's origin, with no `X-Frame-Options` header that forbids it.
+2. The [child script](#sizing-a-form-on-another-origin), with `data-parent-origin` naming the host's origin. It gives sizing in every browser this package supports.
+3. A call to `window.uamsIframeResizeChild?.bringIntoView()` after each step, where steps change on the same page.
+4. Where they cannot add a script file, the [native sizing](#native-sizing) meta tag, with its `requestResize()` calls. It sizes in fewer browsers.
+
+**Do without the form** where it cannot be framed and that cannot change, or where it must open at its full height and nobody can add either the script or the meta tag. A link to it still works.
+
+**Accept what is missing** otherwise: the frame keeps the height the host gives it and scrolls inside it, and a step that changes on the same page leaves the visitor where they were.
 
 ## Native sizing
 

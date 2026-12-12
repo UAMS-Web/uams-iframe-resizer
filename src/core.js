@@ -1,7 +1,7 @@
 /**
  * The parent core: one frame at a time, sized by a sizing source, with its state reported to the host.
  */
-import { bringIntoView } from './bring-into-view.js'
+import { bringIntoView, followSteps } from './bring-into-view.js'
 import { read } from './protocol.js'
 
 /** @typedef {'pending' | 'answered' | 'no-answer'} FrameState */
@@ -49,6 +49,9 @@ import { read } from './protocol.js'
  *   `frame-sizing: content-height`, where the browser supports it. Off by default.
  * @property {boolean} [bringIntoView] Scroll the host page to the frame's top when the form's page asks for
  *   it through the child script. Off by default.
+ * @property {boolean} [bringIntoViewOnLoad] Scroll the host page to the frame's top when the frame loads a page
+ *   while the visitor is using it, such as the next step of a form, which needs nothing from the form. Off by
+ *   default.
  * @property {(state: FrameState, previous: FrameState, frame: HTMLIFrameElement) => void} [onStateChange]
  *   Called once for each change of state, which for a same-origin frame can be before `resize` returns.
  * @property {SizingSource[]} [sources] Sources to try, in order. Defaults to the built-in ones.
@@ -105,8 +108,8 @@ function normalizeOrigin(origin) {
  * Starts sizing one frame. Calling it again for the same frame tears the earlier call down first.
  *
  * The script sets the frame's `height` style, and with native sizing `frame-sizing` and `max-height` too. It
- * never changes focus or any attribute such as `title`, `tabindex` or ARIA, and it scrolls the page only for a
- * form that asks, with `bringIntoView` on.
+ * never changes focus or any attribute such as `title`, `tabindex` or ARIA, and it scrolls the page only with
+ * `bringIntoView` or `bringIntoViewOnLoad` on.
  *
  * @param {HTMLIFrameElement} frame
  * @param {string} origin The only origin whose messages may size the frame.
@@ -235,12 +238,15 @@ export function createResizer(frame, origin, options) {
    * something answers, so that a page slower than the time allowed is not reported twice.
    */
   function onLoad() {
+    // Asked first: what follows can change the frame's height, and with it whether the frame is on screen.
+    const step = steps?.isStep()
     detach()
     if (state !== 'no-answer') {
       startTimer()
       setState('pending')
     }
     if (!destroyed) attach()
+    if (!destroyed && step) bringIntoView(frame)
   }
 
   /** @param {MessageEvent} event */
@@ -266,12 +272,14 @@ export function createResizer(frame, origin, options) {
       view.clearTimeout(timer)
       view.removeEventListener('message', onMessage)
       frame.removeEventListener('load', onLoad)
+      steps?.stop()
       detach()
       restoreHeight()
       if (handles.get(frame) === handle) handles.delete(frame)
     },
   }
 
+  const steps = options.bringIntoViewOnLoad ? followSteps(frame) : undefined
   handles.set(frame, handle)
   view.addEventListener('message', onMessage)
   frame.addEventListener('load', onLoad)

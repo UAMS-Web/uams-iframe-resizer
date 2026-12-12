@@ -44,7 +44,7 @@ The budget for #14, set from these figures on this machine: one measurement with
 - `documentElement.scrollHeight` is never less than the frame's height, so it was wrong for every fixture.
 - `body.scrollHeight` and `body.offsetHeight` missed absolutely positioned content, collapsing margins and CSS `zoom`, and followed the frame at `height: 100%`. `body.offsetHeight` also missed floated content.
 - The `documentElement` rectangle missed absolutely positioned content and followed the frame at `height: 100%`.
-- The resizer's content walk was wrong for a sticky footer in a frame shorter than the page, and for pages sized from the viewport.
+- The resizer's content walk was wrong for pages sized from the viewport. It places a stuck `position: sticky; bottom: 0` element after the content before it, in a block or flex column parent; other parents and other `bottom` values are not handled.
 
 Browser zoom is not measured; the zoom fixture uses CSS `zoom`.
 

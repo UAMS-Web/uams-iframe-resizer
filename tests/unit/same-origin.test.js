@@ -20,7 +20,7 @@ function page(html, { viewport, scrollHeight, root, body }) {
   Object.defineProperty(doc.documentElement, 'scrollHeight', { value: scrollHeight })
   box(doc.documentElement, root)
   box(doc.body, body)
-  for (const element of doc.body.querySelectorAll('[data-bottom]')) box(element, Number(element.dataset.bottom), 10)
+  for (const element of doc.body.querySelectorAll('[data-bottom]')) box(element, Number(element.dataset.bottom), Number(element.dataset.height ?? 10))
   return doc
 }
 
@@ -65,6 +65,36 @@ describe('measureHeight', () => {
 
   it('reports nothing for an empty page', () => {
     expect(measureHeight(page('', stretched))).toBe(0)
+  })
+
+  // A 40px footer stuck to the bottom of a 150px frame is drawn over the 400px block before it.
+  const block = '<div data-bottom="400" data-height="400">a</div>'
+  const footer = (css = 'bottom: 0px', bottom = 150) =>
+    `<div style="position: sticky; ${css}" data-bottom="${bottom}" data-height="40">f</div>`
+
+  it('counts a stuck footer at its place after the content before it', () => {
+    expect(measureHeight(page(block + footer(), stretched))).toBe(440)
+    expect(measureHeight(page(block + footer('bottom: 0px; margin-top: 10px'), stretched))).toBe(450)
+  })
+
+  it('leaves a footer that is already in its place where it is', () => {
+    expect(measureHeight(page(block + footer('bottom: 0px', 440), stretched))).toBe(440)
+  })
+
+  it('places two stacked footers one after the other', () => {
+    expect(measureHeight(page(block + footer() + footer(), stretched))).toBe(480)
+  })
+
+  it('counts the gap of a column, and leaves a row alone', () => {
+    const inside = (css) => `<div style="${css}" data-bottom="400" data-height="400">${block}${footer()}</div>`
+    expect(measureHeight(page(inside('display: flex; flex-direction: column; row-gap: 5px'), stretched))).toBe(445)
+    expect(measureHeight(page(inside('display: flex; flex-direction: row'), stretched))).toBe(400)
+  })
+
+  it('does not place a footer after content outside the flow, or one with an inset', () => {
+    const lifted = '<div style="position: absolute" data-bottom="900" data-height="10">x</div>'
+    expect(measureHeight(page(block + lifted + footer(), stretched))).toBe(900)
+    expect(measureHeight(page(block + footer('bottom: 20px'), stretched))).toBe(400)
   })
 })
 

@@ -1,5 +1,6 @@
 // Turns what the parent posted into the results document.
-import { controlHolds, judgeRun, readingHolds, TOLERANCE } from './evaluate.mjs'
+import { BUDGET, budgetFailures, childFailures, controlHolds, judgeRun, readingHolds, TOLERANCE } from './evaluate.mjs'
+import { LAYOUTS } from './fixtures.mjs'
 
 const table = (head, rows) =>
   [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((row) => `| ${row.join(' | ')} |`)].join(
@@ -14,10 +15,14 @@ export function browserName({ brands, userAgent }) {
 }
 
 /**
- * @returns {{ markdown: string, ok: boolean }} `ok` is false when the harness could not show it can fail.
+ * @returns {{ markdown: string, ok: boolean }} `ok` is false when the harness could not show it can fail, or
+ *   the child script missed a height or its budget.
  */
 export function report(results, { date, system, headed }) {
-  const ok = controlHolds(results.runs)
+  const held = controlHolds(results.runs)
+  const viewport = Object.keys(LAYOUTS).filter((layout) => LAYOUTS[layout].viewport)
+  const failures = [...childFailures(results.runs, viewport), ...budgetFailures(results.cost)]
+  const ok = held && !failures.length
   const shown = (s) => {
     const height = s.verdict === 'unsettled' ? `still changing at ${s.height}` : s.height
     return `${s.name} ${height}/${s.needed ?? 'none'}: ${s.verdict}`
@@ -57,7 +62,8 @@ Written by \`npm run harness\`. Do not edit by hand.
 - System: ${system}
 - \`CSS.supports('frame-sizing', 'content-height')\`: ${results.native}
 - Not measured: Firefox and Safari.
-- Controls (a form that refuses framing fails the "frame sized" check, and one that allows it passes): ${ok ? 'held' : '**FAILED, so no result below can be trusted**'}
+- Controls (a form that refuses framing fails the "frame sized" check, and one that allows it passes): ${held ? 'held' : '**FAILED, so no result below can be trusted**'}
+- Child script (every height it is required to report, and ${BUDGET.small}ms small, ${BUDGET.large}ms large for a change to reach the parent): ${failures.length ? `**FAILED**: ${failures.join('; ')}` : 'held'}
 
 ## Runs
 
@@ -78,6 +84,24 @@ All of these are same-origin frames. One measurement is the resizer's content wa
 ${table(
   ['Page', 'Elements', 'One measurement, ms', 'Resizer, HTML change, ms', 'Resizer, CSS change, ms', 'Native, HTML change, ms', 'Native, CSS change, ms'],
   results.cost.map((c) => [c.size, c.elements, c.measureMs, c['core.html'], c['core.css'], c['native.html'], c['native.css']]),
+)}
+
+## Cost of the child script
+
+Frames from another origin, timed from the message that asks the form for a change (median of 5): until the child's height arrives at the parent, and until the frame is rendered at it. "Another port" is a form on the parent's site, which this browser runs in the parent's process. "Another site" runs in a process of its own. The budget is ${BUDGET.small}ms on the small page and ${BUDGET.large}ms on the large one, for every arrival and for rendering from another site.
+
+${table(
+  ['Page', 'Form', 'HTML change, arrived, ms', 'HTML change, rendered, ms', 'CSS change, arrived, ms', 'CSS change, rendered, ms'],
+  results.cost.flatMap((c) =>
+    ['port', 'site'].map((name) => [
+      c.size,
+      name === 'port' ? 'another port' : 'another site',
+      c[`${name}.html.arrived`],
+      c[`${name}.html.rendered`],
+      c[`${name}.css.arrived`],
+      c[`${name}.css.rendered`],
+    ]),
+  ),
 )}
 `
   return { markdown, ok }

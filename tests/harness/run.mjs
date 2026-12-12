@@ -1,5 +1,6 @@
 // One command for the two-origin harness: `npm run harness`. It serves the parent and the forms from two
-// local origins, opens the browser on this machine headless, and writes what the parent measured to
+// local origins (and, for the child script, the forms also from a second site, which the browser runs in
+// a process of its own), opens the browser on this machine headless, and writes what the parent measured to
 // tests/harness/RESULTS.md. `npm run harness -- --headed` shows the browser; BROWSER_PATH picks one.
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,6 +32,7 @@ if (!browser) {
 
 let parentOrigin
 let formOrigin
+let siteOrigin
 let finish
 const finished = new Promise((done) => (finish = done))
 
@@ -44,6 +46,7 @@ const STATIC = {
   '/harness/evaluate.mjs': 'tests/harness/evaluate.mjs',
   '/dist/uams-iframe-resizer.esm.js': 'dist/uams-iframe-resizer.esm.js',
   '/src/measure.js': 'src/measure.js',
+  '/dist/uams-iframe-resizer-child.js': 'dist/uams-iframe-resizer-child.js',
 }
 
 function handle(request, response) {
@@ -54,7 +57,7 @@ function handle(request, response) {
   }
   if (url.pathname === '/') return send('text/html', PARENT)
   if (STATIC[url.pathname]) return send('text/javascript', file(STATIC[url.pathname]))
-  if (url.pathname === '/harness/config') return send('application/json', JSON.stringify({ formOrigin }))
+  if (url.pathname === '/harness/config') return send('application/json', JSON.stringify({ formOrigin, siteOrigin }))
   if (url.pathname === '/late.svg') {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400"><rect width="200" height="400"/></svg>'
     return setTimeout(() => send('image/svg+xml', svg), 400)
@@ -89,6 +92,8 @@ const listen = () =>
 
 const servers = [await listen(), await listen()]
 ;[parentOrigin, formOrigin] = servers.map((server) => `http://127.0.0.1:${server.address().port}`)
+// Another port of one address is another origin and the same site. Another host name is another site.
+siteOrigin = formOrigin.replace('127.0.0.1', 'localhost')
 
 const profile = mkdtempSync(join(tmpdir(), 'harness-'))
 const headed = process.argv.includes('--headed')

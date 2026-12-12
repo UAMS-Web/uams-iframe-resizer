@@ -1,7 +1,7 @@
 # uams-iframe-resizer
-A parent-side script that sizes an iframe to its content. It has no runtime dependencies and uses no iframe-resizer code.
+Sizes an iframe to its content: a parent-side script, and a child script for a form on another origin. Neither has runtime dependencies or uses iframe-resizer code.
 
-Today it sizes a frame whose origin is the page's own, with no script in the framed page. A frame from another origin keeps its starting height and reports `no-answer`; sizing one needs a script in its page, which is [planned](https://github.com/UAMS-Web/uams-iframe-resizer/issues/14).
+A frame whose origin is the page's own is sized with no script in the framed page. A frame from another origin is sized when its page loads the [child script](#the-child-script); without it, the frame keeps its starting height and reports `no-answer`.
 
 ## Use
 

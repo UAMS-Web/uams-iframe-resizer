@@ -1,6 +1,6 @@
 // The form pages the harness frames. Every page is built from fixed pixel heights, so the height it needs
 // is known from its markup and not read back through the code under test. `needed` is the smallest frame height
-// at which the whole page fits.
+// at which the whole page fits, and `grown` what it needs after 300px more content is added to the end.
 
 const page = ({ head = '', style = '', body }) =>
   `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}button{display:block;height:20px}` +
@@ -14,23 +14,35 @@ const block = (height, extra = '', id = '') =>
  * `viewport` marks a page whose own size depends on the frame's.
  */
 export const LAYOUTS = {
-  plain: { needed: 400, body: block(400) },
-  'body-height-100': { needed: 400, style: 'html,body{height:100%}', body: block(400) },
-  absolute: { needed: 700, body: `${block(100)}${block(100, 'position:absolute;top:600px;width:10px')}` },
-  floated: { needed: 500, body: block(500, 'float:left;width:10px') },
-  'fixed-footer': { needed: 400, body: `${block(400)}${block(50, 'position:fixed;bottom:0;width:100%')}` },
-  'sticky-footer': { needed: 440, body: `${block(400)}${block(40, 'position:sticky;bottom:0')}` },
+  plain: { needed: 400, grown: 700, body: block(400) },
+  'body-height-100': { needed: 400, grown: 700, style: 'html,body{height:100%}', body: block(400) },
+  // The added content ends above the absolutely placed box, so the height stays.
+  absolute: { needed: 700, grown: 700, body: `${block(100)}${block(100, 'position:absolute;top:600px;width:10px')}` },
+  floated: { needed: 500, grown: 800, body: block(500, 'float:left;width:10px') },
+  'fixed-footer': { needed: 400, grown: 700, body: `${block(400)}${block(50, 'position:fixed;bottom:0;width:100%')}` },
+  'sticky-footer': { needed: 440, grown: 740, body: `${block(400)}${block(40, 'position:sticky;bottom:0')}` },
   // The body is as tall as the frame, so a reading that takes the frame's height climbs here.
   'sticky-footer-full-height': {
     needed: 356,
+    grown: 656,
     style: 'html,body{height:100%}body{margin:8px}',
     body: `${block(300)}${block(40, 'position:sticky;bottom:0')}`,
   },
-  'collapsing-margins': { needed: 180, body: block(100, 'margin:40px 0') },
-  'late-image': { needed: 500, body: `${block(100)}<img src="/late.svg" style="display:block" alt="">` },
-  zoomed: { needed: 600, style: 'html{zoom:1.5}', body: block(400) },
+  'collapsing-margins': { needed: 180, grown: 480, body: block(100, 'margin:40px 0') },
+  'late-image': { needed: 500, grown: 800, body: `${block(100)}<img src="/late.svg" style="display:block" alt="">` },
+  // A font that arrives late makes the one line twenty times its size, with no change to the page's nodes.
+  'late-font': {
+    needed: 400,
+    grown: 700,
+    style: 'p{margin:0;font:20px Late,monospace}',
+    body:
+      `<p>x</p><script>setTimeout(()=>{const f=new FontFace('Late','local("Arial")',` +
+      `{ascentOverride:'2000%',descentOverride:'0%',lineGapOverride:'0%'});document.fonts.add(f);f.load()},400)</script>`,
+  },
+  zoomed: { needed: 600, grown: 1050, style: 'html{zoom:1.5}', body: block(400) },
   'closed-details': {
     needed: 20,
+    grown: 320,
     body: `<details><summary style="height:20px;overflow:hidden">s</summary>${block(900)}</details>`,
   },
   'viewport-min-height': { needed: 400, viewport: true, body: block(400, 'min-height:100vh') },
@@ -90,8 +102,24 @@ addEventListener('message', (event) => {
     const added = document.createElement('div')
     added.id = 'grown'
     added.style.height = '300px'
+    added.style.clear = 'both'
     document.body.append(added)
   } else if (act === 'shrink') byId('grown')?.remove()
+  // The same 300px, by a change of style alone, and as many small changes at once.
+  else if (act === 'pad') document.body.style.paddingBottom = '300px'
+  else if (act === 'unpad') document.body.style.paddingBottom = ''
+  else if (act === 'burst') {
+    const added = document.createElement('div')
+    added.id = 'grown'
+    document.body.append(added)
+    for (let i = 0; i < 30; i += 1) added.append(Object.assign(document.createElement('div'), { style: 'height:10px' }))
+  } else if (act === 'html50') {
+    const added = document.createElement('div')
+    added.style.height = '50px'
+    document.body.append(added)
+  } else if (act === 'css50') {
+    document.body.style.paddingBottom = (parseFloat(document.body.style.paddingBottom || '0') + 50) + 'px'
+  }
   else if (act === 'next' || act === 'back') {
     if (${JSON.stringify(mode)} === 'reload') {
       const to = new URL(location.href)
@@ -112,6 +140,19 @@ const poster = (height) =>
   `<script>addEventListener('load',()=>parent.postMessage({height:${height}},'*'))</script>`
 
 /**
+ * The resizer's child script, served by the form's own origin. `allow` names the parent it accepts, and
+ * `late` adds it after the page has loaded.
+ */
+function childScript(allow, late) {
+  const src = '/dist/uams-iframe-resizer-child.js'
+  if (!late) return `<script src="${src}" data-parent-origin="${allow}"></script>`
+  return (
+    `<script>addEventListener('load',()=>setTimeout(()=>{const s=document.createElement('script');` +
+    `s.src='${src}';s.dataset.parentOrigin='${allow}';document.head.append(s)},500))</script>`
+  )
+}
+
+/**
  * @param {URLSearchParams} query
  * @param {string} parentOrigin
  * @returns {string} The form page the query describes.
@@ -119,9 +160,14 @@ const poster = (height) =>
 export function formPage(query, parentOrigin) {
   const meta = query.get('meta')
   const allow = { star: '*', parent: parentOrigin, other: 'https://other.example' }[meta]
-  const head = !meta
+  let head = !meta
     ? ''
     : `<meta name="responsive-embedded-sizing"${allow ? ` content="allow-origins=${allow}"` : ''}>`
+  const child = query.get('child')
+  if (child) {
+    const accepted = query.get('allow') === 'other' ? 'https://other.example' : parentOrigin
+    head += childScript(accepted, child === 'late')
+  }
   const requestResize = query.get('request') === '1'
   const mode = query.get('steps') || ''
 

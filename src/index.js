@@ -1,11 +1,12 @@
 /**
  * The ES module entry point.
  */
+import { childProtocol } from './child-protocol.js'
 import { createResizer } from './core.js'
 import { sameOrigin } from './same-origin.js'
 
 export { DEFAULT_MAX_HEIGHT, DEFAULT_TIMEOUT } from './core.js'
-export { sameOrigin }
+export { childProtocol, sameOrigin }
 
 export const version = __VERSION__
 
@@ -18,5 +19,5 @@ export const version = __VERSION__
  * @returns {import('./core.js').ResizeHandle}
  */
 export function resize(frame, origin, options = {}) {
-  return createResizer(frame, origin, { ...options, sources: options.sources ?? [sameOrigin] })
+  return createResizer(frame, origin, { ...options, sources: options.sources ?? [sameOrigin, childProtocol] })
 }

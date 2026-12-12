@@ -146,3 +146,21 @@ export function bringIntoView(frame) {
   const still = view.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   for (const [target, top] of found) target.scrollBy({ top, behavior: still ? 'instant' : 'smooth' })
 }
+
+/**
+ * Whether a page just loaded in the frame looks like the visitor's own doing, such as the next step of the form
+ * they are filling in: keyboard focus is in the frame, some of the frame is on screen, and the visitor has
+ * interacted with the page. The last keeps a form that focuses its own field on first load from moving anything,
+ * in browsers that report it.
+ *
+ * @param {HTMLIFrameElement} frame
+ */
+export function visitorIsIn(frame) {
+  const view = /** @type {Window} */ (frame.ownerDocument.defaultView)
+  // The root of a frame in a shadow tree has its own focused element.
+  const root = /** @type {Document | ShadowRoot} */ (frame.getRootNode())
+  if (root.activeElement !== frame) return false
+  if (view.navigator.userActivation?.hasBeenActive === false) return false
+  const { top, bottom } = frame.getBoundingClientRect()
+  return bottom > 0 && top < view.innerHeight
+}

@@ -350,6 +350,84 @@ describe('what is scrolled', () => {
   })
 })
 
+describe('a load while the visitor uses the frame', () => {
+  let active
+
+  beforeEach(() => {
+    active = true
+    window.navigator.userActivation = {
+      get hasBeenActive() {
+        return active
+      },
+    }
+  })
+
+  afterEach(() => delete window.navigator.userActivation)
+
+  function load(frame) {
+    frame.dispatchEvent(new Event('load'))
+  }
+
+  /** A frame the resizer is on, with focus in it, whose top is above the window. */
+  function focused(top = -100, options = { bringIntoViewOnLoad: true }, parent = document.body) {
+    const frame = makeFrame(top, { parent })
+    frame.getBoundingClientRect = () => ({ top, bottom: top + 400, height: 400 })
+    start(frame, options)
+    frame.focus()
+    return frame
+  }
+
+  it('brings the top back without any message from the form', () => {
+    load(focused())
+    expect(window.scrollBy.mock.calls).toEqual([[by(-100)]])
+  })
+
+  it('works in a browser that does not report whether the visitor has interacted', () => {
+    delete window.navigator.userActivation
+    load(focused())
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('finds focus inside a shadow root', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    load(focused(-100, { bringIntoViewOnLoad: true }, host.attachShadow({ mode: 'open' })))
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the option is off', () => focused(-100, { bringIntoView: true })],
+    ['the visitor has not interacted', () => ((active = false), focused())],
+    ['focus is elsewhere', () => {
+      const frame = focused()
+      const button = document.createElement('button')
+      document.body.append(button)
+      button.focus()
+      return frame
+    }],
+    ['the frame is all above the screen', () => focused(-400)],
+    ['the frame is all below the screen', () => focused(window.innerHeight)],
+    ['the top is already in view', () => focused(10)],
+  ])('moves nothing when %s', (_, make) => {
+    load(make())
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+
+  it('scrolls once when the new step also asks', () => {
+    const frame = focused(-100, { bringIntoView: true, bringIntoViewOnLoad: true })
+    load(frame)
+    ask(frame)
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops with the resizer', () => {
+    const frame = focused()
+    handles[0].destroy()
+    load(frame)
+    expect(window.scrollBy).not.toHaveBeenCalled()
+  })
+})
+
 describe('the call in the form', () => {
   function page({ framed = true, ancestor } = {}) {
     const sent = []

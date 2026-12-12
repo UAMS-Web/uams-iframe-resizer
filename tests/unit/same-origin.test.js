@@ -1,0 +1,210 @@
+// jsdom runs no layout, so boxes and scroll heights are given by the fixtures. What these tests cover is
+// which document is read, and which reading is chosen; the sizes themselves are checked in a browser.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { resize, sameOrigin } from '../../src/index.js'
+import { measureHeight } from '../../src/measure.js'
+import { followHeight } from '../../src/watch.js'
+
+/** Gives an element the box a browser would have computed. */
+function box(element, bottom, height = bottom) {
+  element.getBoundingClientRect = () => ({ top: bottom - height, bottom, height, width: 100 })
+}
+
+function page(html, { viewport, scrollHeight, root, body }) {
+  const doc = document.implementation.createHTMLDocument('page')
+  Object.defineProperty(doc, 'defaultView', {
+    // The inline style stands for the computed one, which this test DOM does not work out.
+    value: { scrollY: 0, getComputedStyle: (element) => element.style },
+  })
+  doc.body.innerHTML = html
+  Object.defineProperty(doc.documentElement, 'clientHeight', { value: viewport })
+  Object.defineProperty(doc.documentElement, 'scrollHeight', { value: scrollHeight })
+  box(doc.documentElement, root)
+  box(doc.body, body)
+  for (const element of doc.body.querySelectorAll('[data-bottom]')) box(element, Number(element.dataset.bottom), 10)
+  return doc
+}
+
+describe('measureHeight', () => {
+  const stretched = { viewport: 800, scrollHeight: 800, root: 800, body: 800 }
+
+  it('reads the content, not the boxes stretched to the viewport, so a page can shrink', () => {
+    expect(measureHeight(page('<p data-bottom="120">a</p>', stretched))).toBe(120)
+  })
+
+  it('counts an element that reaches past its parents, such as an absolutely positioned one', () => {
+    const doc = page('<p data-bottom="100">a</p><div style="position: absolute" data-bottom="950">b</div>', stretched)
+    expect(measureHeight(doc)).toBe(950)
+  })
+
+  it('leaves out fixed elements, hidden elements and what a scrolling box clips', () => {
+    const doc = page(
+      '<div style="position: fixed" data-bottom="800">footer</div>' +
+        '<div style="display: none" data-bottom="3000">off</div>' +
+        '<div style="overflow-y: auto" data-bottom="200"><p data-bottom="5000">long list</p></div>',
+      stretched,
+    )
+    expect(measureHeight(doc)).toBe(200)
+  })
+
+  it("adds the body's bottom edges below the last content", () => {
+    const doc = page('<p data-bottom="100">a</p>', stretched)
+    doc.body.setAttribute('style', 'padding-bottom: 12px; margin-bottom: 8px')
+    expect(measureHeight(doc)).toBe(120)
+  })
+
+  it('reports nothing for an empty page', () => {
+    expect(measureHeight(page('', stretched))).toBe(0)
+  })
+})
+
+describe('followHeight', () => {
+  /** A page whose one element is always 16px taller than the viewport. */
+  function runaway() {
+    const state = { viewport: 150, extra: 16 }
+    const doc = document.implementation.createHTMLDocument('runaway')
+    const listeners = {}
+    Object.defineProperty(doc, 'defaultView', {
+      value: {
+        scrollY: 0,
+        getComputedStyle: (element) => element.style,
+        MutationObserver: class {
+          constructor(callback) {
+            listeners.mutation = callback
+          }
+          observe() {}
+          disconnect() {}
+        },
+        addEventListener: (type, fn) => (listeners[type] = fn),
+        removeEventListener() {},
+      },
+    })
+    Object.defineProperty(doc.documentElement, 'clientHeight', { get: () => state.viewport })
+    doc.body.innerHTML = '<div>a</div>'
+    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: state.viewport + state.extra, height: 1, width: 1 })
+    return { doc, state, listeners }
+  }
+
+  it('stops growth that only the frame being resized causes, and resumes when the content changes', () => {
+    const { doc, state, listeners } = runaway()
+    const heights = []
+    // Frames are run by hand: a real one never runs inside the call that asks for it.
+    const frames = []
+    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
+    const run = () => {
+      while (frames.length) frames.shift()()
+    }
+    const report = (height) => {
+      heights.push(height)
+      // The frame takes the reported height, and the page hears that its window was resized.
+      if (height !== state.viewport && heights.length < 50) {
+        state.viewport = height
+        listeners.resize?.()
+      }
+    }
+    const stop = followHeight(doc, scheduler, report)
+    listeners.resize?.()
+    run()
+    expect(heights.length).toBeLessThan(8)
+    const stopped = heights.length
+    listeners.mutation()
+    run()
+    expect(heights.length).toBeGreaterThan(stopped)
+    stop()
+  })
+})
+
+describe('the same-origin source', () => {
+  let handle
+  afterEach(() => {
+    handle?.destroy()
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  function frameWith(doc) {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const read = vi.fn(() => doc)
+    Object.defineProperty(frame, 'contentDocument', { get: read })
+    return { frame, read }
+  }
+
+  function loaded(height) {
+    const doc = document.implementation.createHTMLDocument('form')
+    const listeners = []
+    const view = {
+        scrollY: 0,
+        getComputedStyle: (element) => window.getComputedStyle(element),
+        MutationObserver: window.MutationObserver,
+        addEventListener: (type) => listeners.push(type),
+        removeEventListener: (type) => listeners.splice(listeners.indexOf(type), 1),
+    }
+    Object.defineProperty(doc.documentElement, 'clientHeight', { value: 10000 })
+    Object.defineProperty(doc.documentElement, 'scrollHeight', { value: 0 })
+    const state = { height }
+    doc.body.innerHTML = '<p></p>'
+    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: state.height, height: 10, width: 100 })
+    for (const element of [doc.documentElement, doc.body]) {
+      element.getBoundingClientRect = () => ({ bottom: state.height, height: state.height, width: 100 })
+    }
+    // A document's own `location` cannot be replaced, so the source is given a stand-in over the real nodes.
+    const stand = {
+      location: { href: `${window.location.origin}/form` },
+      defaultView: view,
+      documentElement: doc.documentElement,
+      body: doc.body,
+      createElement: (name) => doc.createElement(name),
+      createRange: () => doc.createRange(),
+      addEventListener: doc.addEventListener.bind(doc),
+      removeEventListener: doc.removeEventListener.bind(doc),
+    }
+    return { doc: stand, state, listeners }
+  }
+
+  it('sizes a same-origin frame from its document, and again after it changes', async () => {
+    const { doc, state, listeners } = loaded(640)
+    const { frame } = frameWith(doc)
+    handle = resize(frame, window.location.origin)
+    expect(handle.state).toBe('answered')
+    expect(frame.style.height).toBe('640px')
+
+    state.height = 410
+    doc.body.append(doc.createElement('p'))
+    await vi.waitFor(() => expect(frame.style.height).toBe('410px'))
+
+    handle.destroy()
+    expect(listeners).toEqual([])
+    state.height = 999
+    doc.body.append(doc.createElement('p'))
+    await new Promise((done) => setTimeout(done, 50))
+    expect(frame.style.height).toBe('')
+  })
+
+  it('never reads the document of a cross-origin frame', () => {
+    const { frame, read } = frameWith(loaded(640).doc)
+    handle = resize(frame, 'https://forms.example.org')
+    frame.dispatchEvent(new Event('load'))
+    expect(read).not.toHaveBeenCalled()
+    expect(handle.state).toBe('pending')
+  })
+
+  it('passes over a frame that turns out to be cross-origin', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    Object.defineProperty(frame, 'contentDocument', { get: () => null })
+    const next = { name: 'next', attach: vi.fn(() => ({ detach() {} })) }
+    handle = resize(frame, window.location.origin, {
+      sources: [sameOrigin, next],
+    })
+    expect(next.attach).toHaveBeenCalled()
+  })
+
+  it('passes over the empty document a frame holds before its page arrives', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    handle = resize(frame, window.location.origin)
+    expect(handle.state).toBe('pending')
+    expect(frame.style.height).toBe('')
+  })
+})

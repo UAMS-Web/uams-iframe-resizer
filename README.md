@@ -1,5 +1,70 @@
 # uams-iframe-resizer
-A parent-side script that sizes an iframe to its content, speaking the iframe-resizer v5 child protocol.
+A parent-side script that sizes an iframe to its content. It has no runtime dependencies and uses no iframe-resizer code.
+
+Today it sizes a frame whose origin is the page's own, with no script in the framed page. A frame from another origin keeps its starting height and reports `no-answer`; sizing one needs a script in its page, which is [planned](https://github.com/UAMS-Web/uams-iframe-resizer/issues/14).
+
+## Use
+
+Serve `dist/uams-iframe-resizer.js` from the site's own origin and call `uamsIframeResize` with the frame and the origin allowed for it:
+
+```html
+<iframe id="referral" src="https://forms.example.org/referral" title="Referral form" style="width: 100%; height: 600px"></iframe>
+<p id="referral-fallback" hidden><a href="https://forms.example.org/referral">Open the referral form</a></p>
+<script src="/vendor/uams-iframe-resizer/uams-iframe-resizer.js"></script>
+<script src="/js/referral.js"></script>
+```
+
+```js
+// /js/referral.js
+const frame = document.getElementById('referral')
+const fallback = document.getElementById('referral-fallback')
+
+const resizer = uamsIframeResize(frame, 'https://forms.example.org', {
+  timeout: 10000,
+  onStateChange(state) {
+    fallback.hidden = state !== 'no-answer'
+  },
+})
+
+// Later, if the frame is removed from the page:
+resizer.destroy()
+```
+
+The script adds that one global, uses no `eval` and adds no `script` or `style` element to the page. An ES module build, `dist/uams-iframe-resizer.esm.js`, exports the same function as `resize`.
+
+### Arguments
+
+| Argument | Meaning |
+| --- | --- |
+| `frame` | The `iframe` element. Calling again for the same frame tears the earlier call down first. |
+| `origin` | The only origin whose messages may size the frame, such as `https://forms.example.org`. A longer address is read as its origin. `*` is refused. |
+| `options.timeout` | Milliseconds a frame may stay unanswered before it reports `no-answer`. Default 10000. |
+| `options.onStateChange` | Called as `(state, previous, frame)` once for each change of state. |
+| `options.sources` | Sizing sources to try in order. The first that accepts the frame is the only one applied. |
+
+The return value has `state` and `destroy()`. `destroy()` removes every listener and timer and gives the frame its starting height back.
+
+### States
+
+| State | Meaning |
+| --- | --- |
+| `pending` | Waiting for a height. The state at the start, and again when an answered frame loads a new page. |
+| `answered` | The frame has been sized. |
+| `no-answer` | Nothing answered in time. The frame has its starting height. A later answer moves it to `answered`. |
+
+A frame reports `no-answer` once: a page that loads after the time has run out does not return it to `pending`. The time runs from the call and from each load, so allow for a slow page when setting `timeout`.
+
+### What the script does not touch
+
+It sets the frame's `height` style and nothing else. It never changes scrolling, so a frame that never answers stays reachable, never moves focus, and leaves `title`, `tabindex` and ARIA attributes as the page gave them.
+
+### Sizing a same-origin frame
+
+The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, would grow without end, so the script stops after a few such steps and the frame keeps a scroll bar.
+
+## Pinning a version
+
+`dist/manifest.json` gives the version and, for each built file, a `sha384` integrity value for a `<script integrity>` attribute and a `sha256` digest. The first line of each built file carries the version too.
 
 ## Installation
 
@@ -19,6 +84,7 @@ A WordPress plugin installs Composer dependencies on the developer's machine or 
 
 ## Development
 
+- `npm ci` installs the tools, `npm test` runs the unit tests, `npm run typecheck` checks the types and `npm run build` writes `dist/`.
 - `composer validate --strict` checks `composer.json`.
 - `node --test tests/*.test.mjs` checks what an installed archive holds (run after committing, since it reads `git archive HEAD`).
 - The files under `dist/` are built from `src/`, and CI fails when the committed files differ from a fresh build.

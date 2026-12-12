@@ -1,6 +1,6 @@
 {
   "name": "uams-iframe-resizer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Sizes an iframe to its content. Parent-side script, no runtime dependencies.",
   "license": "MIT",

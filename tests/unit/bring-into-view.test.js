@@ -100,10 +100,10 @@ describe('who may ask', () => {
     expect(window.scrollBy.mock.calls).toEqual([[by(-500)]])
   })
 
-  it('is heard at most once a second', () => {
+  it('is heard at most once in half a second', () => {
     const frame = start(makeFrame(-500))
     ask(frame)
-    vi.advanceTimersByTime(999)
+    vi.advanceTimersByTime(499)
     ask(frame)
     expect(window.scrollBy).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(1)

@@ -8,8 +8,11 @@
 /** How much of a frame that was below the screen is scrolled into it, in pixels. */
 export const SHOWN = 100
 
-/** A frame is scrolled to at most once in this many milliseconds, so that a form cannot hold the visitor. */
-export const QUIET = 1000
+/**
+ * A frame is scrolled to at most once in this many milliseconds, so that a form calling in a loop leaves the
+ * visitor able to scroll away. Short enough for one step of a form followed quickly by another.
+ */
+export const QUIET = 500
 
 /** @type {WeakMap<HTMLIFrameElement, number>} */
 const moved = new WeakMap()

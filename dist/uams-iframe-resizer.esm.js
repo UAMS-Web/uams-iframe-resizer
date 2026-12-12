@@ -68,7 +68,7 @@ function c(e) {
 	let t = e.ownerDocument.defaultView;
 	if (!e.getClientRects().length || t.getComputedStyle(e).visibility === "hidden") return;
 	let n = s(e, t), i = r.get(e);
-	if (!n.length || i !== void 0 && Date.now() - i < 1e3) return;
+	if (!n.length || i !== void 0 && Date.now() - i < 500) return;
 	r.set(e, Date.now());
 	let a = t.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 	for (let [e, t] of n) e.scrollBy({

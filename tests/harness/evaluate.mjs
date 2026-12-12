@@ -112,6 +112,20 @@ export function childFailures(runs, viewport) {
 }
 
 /**
+ * Whether the resizer's native sizing option did what it is required to: every `option/` run is sized, which
+ * for a page that did not opt in means the frame kept its starting height.
+ *
+ * @param {Record<string, any>[]} runs
+ * @param {boolean} supported Whether the browser has `frame-sizing`. Without it there is nothing to require.
+ */
+export function optionFailures(runs, supported) {
+  if (!supported) return []
+  const mine = runs.filter((run) => run.id.startsWith('option/'))
+  if (!mine.length) return ['no run used the native sizing option']
+  return mine.filter((run) => !judgeRun(run).sized).map((run) => `${run.id}: not sized`)
+}
+
+/**
  * The height must reach the parent within budget wherever the form is. It must also be rendered within budget
  * for a form on another site. One that shares the parent's process holds the parent's rendering back while
  * it lays out and measures itself again, and that figure is recorded only.

@@ -18,6 +18,7 @@ Each switch is crossed with the switches it can interact with, not with every ot
 | Explicit height | attribute, CSS, script | `frame-sizing` |
 | Layout | the fixtures in `fixtures.mjs` | `frame-sizing` cross origin, the resizer same origin, the child script with growth and shrinking |
 | Multi-step | steps swapped on one page, steps that reload | the resizer same origin, native, the child script |
+| The resizer's `nativeSizing` option | opted in, not opted in, with the child script, off the screen, steps | another origin, over a starting height of 250px |
 | Page size | 8 elements, about 20,000 | the resizer same origin, native, the child script on the parent's site and on another |
 | Message source | a height that is too small, or too large | `frame-sizing` |
 
@@ -40,6 +41,8 @@ Measured in Google Chrome 158, headless, on Windows 11, on the date in `RESULTS.
 The budget for the child script, set from these figures on this machine before it was written: one measurement within 100ms, and a change at the parent within 250ms on the large page and 50ms on the small one.
 
 **Does the child script meet it?** A change's height reaches the parent within the budget on both pages, and from another site the frame is also redrawn within it. A form on the parent's own site shares its process, and on the large page the frame was redrawn after about 220 to 350ms from run to run: after the parent sizes the frame the child lays out and measures again, holding back the parent's rendering. That figure is recorded and not enforced. One measurement is the same content walk as the resizer's, and was 60 to 100ms on the large page from run to run.
+
+**Does the resizer's native sizing option leave a form that has not opted in alone?** Yes: the `option/` runs kept the 250px starting height with no meta tag and with one naming another origin. An opted-in form was sized, with growth and shrinking through `requestResize()`, on the screen and off it, and through both kinds of steps; with the child script the frame followed without `requestResize()`.
 
 **Which layouts defeat which simple height readings?** See the readings table, where "wrong" means a reading that was off in a 150px or a 2000px frame.
 

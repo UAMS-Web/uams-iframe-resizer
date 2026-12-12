@@ -86,6 +86,7 @@ A WordPress plugin installs Composer dependencies on the developer's machine or 
 ## Development
 
 - `npm ci` installs the tools, `npm test` runs the unit tests, `npm run typecheck` checks the types and `npm run build` writes `dist/`.
+- `npm run harness` measures the built file in the Chrome or Edge on the machine; see [`tests/harness/README.md`](tests/harness/README.md).
 - `composer validate --strict` checks `composer.json`.
 - `node --test tests/*.test.mjs` checks what an installed archive holds (run after committing, since it reads `git archive HEAD`).
 - The files under `dist/` are built from `src/`, and CI fails when the committed files differ from a fresh build.

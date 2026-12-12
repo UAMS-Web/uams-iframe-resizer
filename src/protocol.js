@@ -9,7 +9,7 @@ export const NAMESPACE = 'uams-iframe-resizer'
 /** Raised when a message changes in a way the other side cannot read. */
 export const PROTOCOL_VERSION = 1
 
-/** @typedef {'hello' | 'height' | 'bye'} MessageType */
+/** @typedef {'hello' | 'height' | 'bye' | 'reveal'} MessageType */
 
 /**
  * @param {MessageType} type

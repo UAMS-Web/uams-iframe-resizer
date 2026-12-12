@@ -126,6 +126,27 @@ export function optionFailures(runs, supported) {
 }
 
 /**
+ * Whether a form that asks to be shown is shown after each step. With the host's option off the frame's top
+ * must stay out of sight, which shows that the check can fail.
+ *
+ * @param {Record<string, any>[]} runs
+ */
+export function revealFailures(runs) {
+  const mine = runs.filter((run) => run.id.startsWith('reveal/'))
+  if (!mine.length) return ['no run asked for a frame to be shown']
+  const failures = []
+  for (const run of mine) {
+    const steps = run.stages.slice(1)
+    const on = run.id.endsWith('/on')
+    if (!judgeRun(run).sized) failures.push(`${run.id}: not sized`)
+    if (!steps.length || !steps.every((stage) => stage.inView === on)) {
+      failures.push(`${run.id}: the frame's top was ${on ? 'not ' : ''}in view after a step`)
+    }
+  }
+  return failures
+}
+
+/**
  * The height must reach the parent within budget wherever the form is. It must also be rendered within budget
  * for a form on another site. One that shares the parent's process holds the parent's rendering back while
  * it lays out and measures itself again, and that figure is recorded only.

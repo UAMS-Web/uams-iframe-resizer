@@ -5,6 +5,7 @@ import {
   budgetFailures,
   childFailures,
   optionFailures,
+  revealFailures,
   controlHolds,
   judge,
   judgeRun,
@@ -100,6 +101,15 @@ describe('the harness verdicts', () => {
     expect(budgetFailures([cost('large', 251)])).toHaveLength(BUDGETED.length)
     expect(budgetFailures([{ size: 'small' }])).toHaveLength(BUDGETED.length)
     expect(budgetFailures([])).toEqual(['no cost was measured'])
+  })
+
+  it('requires the frame in view after each step, and out of view with the option off', () => {
+    const stage = (inView) => ({ name: 'next', height: 760, needed: 760, inView })
+    const run = (id, inView) => ({ id, framed: true, stages: [{ name: 'loaded', height: 320, needed: 320 }, stage(inView)] })
+    expect(revealFailures([run('reveal/steps-swap/on', true), run('reveal/steps-swap/off', false)])).toEqual([])
+    expect(revealFailures([run('reveal/steps-swap/on', false)])).toHaveLength(1)
+    expect(revealFailures([run('reveal/steps-swap/off', true)])).toHaveLength(1)
+    expect(revealFailures([])).toEqual(['no run asked for a frame to be shown'])
   })
 
   it('names the browser by its own brand', () => {

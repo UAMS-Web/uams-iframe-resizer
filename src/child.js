@@ -28,12 +28,12 @@ export function parseOrigins(list) {
 /**
  * @param {Window} win The framed page's window.
  * @param {string[]} origins The parent origins allowed, as `parseOrigins` gives them.
- * @returns {{ destroy: () => void }}
+ * @returns {{ bringIntoView: () => void, destroy: () => void }}
  */
 export function startChild(win, origins) {
   const doc = win.document
   // A page that is not framed is left alone.
-  if (win.parent === win || !origins.length) return { destroy() {} }
+  if (win.parent === win || !origins.length) return { bringIntoView() {}, destroy() {} }
 
   /** @type {string | null} The origin of the parent that has asked for heights. */
   let parent = null
@@ -79,14 +79,19 @@ export function startChild(win, origins) {
     }
   }
 
+  /**
+   * Where the browser says who the parent is, a message is not addressed to an origin it cannot reach,
+   * which the browser would log as an error.
+   */
+  function reachable() {
+    const actual = win.location.ancestorOrigins?.[0]
+    return actual ? origins.filter((origin) => origin === actual) : origins
+  }
+
   function start() {
     doc.removeEventListener('DOMContentLoaded', start)
     win.addEventListener('message', onMessage)
-    // Where the browser says who the parent is, a message is not addressed to an origin it cannot reach,
-    // which the browser would log as an error.
-    const actual = win.location.ancestorOrigins?.[0]
-    const targets = actual ? origins.filter((origin) => origin === actual) : origins
-    for (const origin of targets) post('hello', origin)
+    for (const origin of reachable()) post('hello', origin)
   }
 
   // A page still being parsed would be measured short.
@@ -94,6 +99,11 @@ export function startChild(win, origins) {
   else start()
 
   return {
+    /** Asks the parent to show the top of the frame. A parent that has not turned that on does nothing. */
+    bringIntoView() {
+      if (destroyed) return
+      for (const origin of parent ? [parent] : reachable()) post('reveal', origin)
+    },
     destroy() {
       if (destroyed) return
       destroyed = true

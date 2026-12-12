@@ -19,6 +19,7 @@ Each switch is crossed with the switches it can interact with, not with every ot
 | Layout | the fixtures in `fixtures.mjs` | `frame-sizing` cross origin, the resizer same origin, the child script with growth and shrinking |
 | Multi-step | steps swapped on one page, steps that reload | the resizer same origin, native, the child script |
 | The resizer's `nativeSizing` option | opted in, not opted in, with the child script, off the screen, steps | another origin, over a starting height of 250px |
+| Bringing into view | steps swapped and reloaded, with the form asking at each | the resizer's `bringIntoView` on, and off as the control |
 | Page size | 8 elements, about 20,000 | the resizer same origin, native, the child script on the parent's site and on another |
 | Message source | a height that is too small, or too large | `frame-sizing` |
 
@@ -58,6 +59,8 @@ Browser zoom is not measured; the zoom fixture uses CSS `zoom`.
 ## Multi-step forms
 
 Both kinds of two-step form were sized at each step, Next and Back, by the resizer and by native sizing, with one change of height per step. Sizing did not scroll the parent: the frame's top stayed where it was, including on the step back from the tall page, which leaves the reader where the tall step ended. Nothing was clicked or focused inside the frame, so what a reader's own click does to the scroll position is not measured.
+
+With the child script asking at each step and `bringIntoView` on, the frame's top was back in view after Next and Back, on the same page and on a new one, from 200px above it. With the option off it stayed where it was. These are the `reveal/` runs; reduced motion is covered by the unit tests only.
 
 ## Pages sized from the viewport
 

@@ -21,6 +21,8 @@ if (!Object.prototype.hasOwnProperty.call(page, NAME)) {
 
   const api = Object.freeze({
     version: __VERSION__,
+    /** Asks the host page to show the top of the frame, as at a new step of a form. */
+    bringIntoView: () => child.bringIntoView(),
     /** Removes every listener and observer, and this global. */
     destroy() {
       child.destroy()

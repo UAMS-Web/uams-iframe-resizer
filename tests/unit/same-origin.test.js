@@ -3,7 +3,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resize, sameOrigin } from '../../src/index.js'
 import { measureHeight } from '../../src/measure.js'
-import { followHeight } from '../../src/watch.js'
 
 /** Gives an element the box a browser would have computed. */
 function box(element, bottom, height = bottom) {
@@ -66,117 +65,6 @@ describe('measureHeight', () => {
 
   it('reports nothing for an empty page', () => {
     expect(measureHeight(page('', stretched))).toBe(0)
-  })
-})
-
-describe('followHeight', () => {
-  /** A one-element page in a frame the test resizes, with its frames run by hand. */
-  function followed({ viewport, content }) {
-    const state = { viewport, content }
-    const doc = document.implementation.createHTMLDocument('followed')
-    const listeners = {}
-    Object.defineProperty(doc, 'defaultView', {
-      value: {
-        scrollY: 0,
-        getComputedStyle: (element) => element.style,
-        MutationObserver: class {
-          constructor(callback) {
-            listeners.mutation = callback
-          }
-          observe() {}
-          disconnect() {}
-        },
-        addEventListener: (type, fn) => (listeners[type] = fn),
-        removeEventListener() {},
-      },
-    })
-    Object.defineProperty(doc, 'addEventListener', { value: (type, fn) => (listeners[type] = fn) })
-    Object.defineProperty(doc, 'removeEventListener', { value: (type) => delete listeners[type] })
-    Object.defineProperty(doc.documentElement, 'clientHeight', { get: () => state.viewport })
-    doc.body.innerHTML = '<div>a</div>'
-    doc.body.firstElementChild.getBoundingClientRect = () => ({
-      bottom: typeof state.content === 'function' ? state.content(state.viewport) : state.content,
-      height: 1,
-      width: 1,
-    })
-    const frames = []
-    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
-    const heights = []
-    const stop = followHeight(doc, scheduler, (height) => heights.push(height))
-    /** The frame takes the last height; the page is told of the resize, then of a change. */
-    function turn(trigger = 'mutation') {
-      state.viewport = heights.at(-1)
-      listeners.resize?.()
-      while (frames.length) frames.shift()()
-      state.viewport = heights.at(-1)
-      listeners[trigger]?.()
-      while (frames.length) frames.shift()()
-    }
-    return { state, listeners, heights, turn, stop }
-  }
-
-  afterEach(() => vi.useRealTimers())
-
-  it('stops a page that grows as its frame does, and stays stopped as blocks come and go', () => {
-    const page = followed({ viewport: 150, content: (frame) => frame + 16 })
-    for (let i = 0; i < 10; i += 1) page.turn()
-    const ceiling = page.heights.at(-1)
-    expect(ceiling).toBeLessThan(250)
-    for (let i = 0; i < 5; i += 1) {
-      page.state.content = (frame) => frame + 56
-      page.turn()
-      page.state.content = (frame) => frame + 16
-      page.turn()
-    }
-    expect(page.heights.at(-1)).toBe(ceiling)
-    page.state.content = 90
-    page.turn()
-    expect(page.heights.at(-1)).toBe(90)
-    page.stop()
-  })
-
-  it('stops a page that reacts to the resize only later', () => {
-    let wrapper = 150
-    const page = followed({ viewport: 150, content: () => wrapper + 16 })
-    for (let i = 0; i < 12; i += 1) {
-      // The page hears of the resize, measures nothing new, and only then resizes its wrapper.
-      wrapper = page.heights.at(-1)
-      page.turn()
-    }
-    expect(page.heights.at(-1)).toBeLessThan(260)
-    page.stop()
-  })
-
-  it('keeps following a reader who adds the same block again and again', () => {
-    const page = followed({ viewport: 150, content: 300 })
-    for (let i = 0; i < 8; i += 1) {
-      page.turn()
-      page.listeners.pointerdown()
-      page.state.content += 40
-      page.turn()
-    }
-    expect(page.heights.at(-1)).toBe(620)
-    page.stop()
-  })
-
-  it('keeps following like steps that come more than a second apart', () => {
-    vi.useFakeTimers()
-    const page = followed({ viewport: 150, content: 300 })
-    for (let i = 0; i < 8; i += 1) {
-      page.turn()
-      vi.advanceTimersByTime(1500)
-      page.state.content += 40
-      page.turn()
-    }
-    expect(page.heights.at(-1)).toBe(620)
-    page.stop()
-  })
-
-  it('removes the input listeners it added', () => {
-    const page = followed({ viewport: 150, content: 300 })
-    expect(Object.keys(page.listeners)).toEqual(expect.arrayContaining(['click', 'input', 'keydown', 'pointerdown']))
-    page.stop()
-    for (const type of ['click', 'input', 'keydown', 'pointerdown']) expect(page.listeners[type]).toBeUndefined()
   })
 })
 

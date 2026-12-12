@@ -61,7 +61,7 @@ It sets the frame's `height` style and nothing else. It never changes scrolling,
 
 ### Sizing a same-origin frame
 
-The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. The script recognizes a run of like growth with no input from the reader and then stops growing that page: the frame keeps a scroll bar until the page is replaced. Recognition rests on the pattern of growth and cannot be complete, so `maxHeight` is the bound that always holds.
+The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. The script does not detect this yet ([#19](https://github.com/UAMS-Web/uams-iframe-resizer/issues/19)): such a frame grows to `maxHeight` and shows blank space below the content. Size a framed page from its content, or set a lower `maxHeight`.
 
 ## Pinning a version
 

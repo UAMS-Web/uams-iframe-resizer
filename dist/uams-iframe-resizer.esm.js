@@ -163,34 +163,12 @@ function u(e, t, n) {
 		r.removeEventListener("resize", o), e.fonts?.removeEventListener?.("loadingdone", o);
 	};
 }
-var d = [
-	"click",
-	"input",
-	"keydown",
-	"pointerdown"
-];
-function f(e, t, n) {
-	let r = 0, i = 0, a = 0, o = 0, s = 1e400;
-	function c() {
-		let t = l(e);
-		if (r && t > r) {
-			let n = t - e.documentElement.clientHeight, c = Date.now();
-			o = n > 0 && Math.abs(n - i) <= 1 && c - a <= 1e3 ? o + 1 : 0, i = n, a = c, o >= 3 && (s = Math.min(s, r));
-		} else t < r && (o = 0);
-		r = Math.min(t, s), n(r);
-	}
-	function f() {
-		o = 0, i = 0;
-	}
-	for (let t of d) e.addEventListener(t, f, !0);
-	let p = u(e, t, c);
-	return c(), function() {
-		p();
-		for (let t of d) e.removeEventListener(t, f, !0);
-	};
+function d(e, t, n) {
+	let r = () => n(l(e)), i = u(e, t, r);
+	return r(), i;
 }
 // src/same-origin.js
-var p = {
+var f = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n }) {
 		let r = e.ownerDocument.defaultView;
@@ -201,13 +179,13 @@ var p = {
 		} catch {
 			return null;
 		}
-		return { detach: f(i, r, n) };
+		return { detach: d(i, r, n) };
 	}
-}, m = "0.1.0";
-function h(e, t, n = {}) {
+}, p = "0.1.0";
+function m(e, t, n = {}) {
 	return a(e, t, {
 		...n,
-		sources: n.sources ?? [p]
+		sources: n.sources ?? [f]
 	});
 }
-export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, h as resize, p as sameOrigin, m as version };
+export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, m as resize, f as sameOrigin, p as version };

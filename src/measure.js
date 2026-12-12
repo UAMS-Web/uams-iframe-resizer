@@ -39,11 +39,22 @@ function shownChildren(parent, style) {
  * The normal flow of one box: where its last content ends, with the margin below it, and how low its floats
  * reach. It is kept to place what is stuck to the bottom.
  *
- * @typedef {{ before: { bottom: number, margin: number } | null, float: number }} Flow
+ * @typedef {{ before: { bottom: number, margin: number } | null, left: number, right: number }} Flow
  */
 
 /** @returns {Flow} */
-const emptyFlow = () => ({ before: null, float: -Infinity })
+const emptyFlow = () => ({ before: null, left: -Infinity, right: -Infinity })
+
+/**
+ * Whether a box's height comes from its content, so that a margin below its last child passes out of it. A
+ * box with a set height keeps that margin inside. Firefox gives no way to tell, and there it is kept.
+ *
+ * @param {any} element
+ */
+function sizedByContent(element) {
+  const values = element.computedStyleMap?.()
+  return !!values && String(values.get('height')) === 'auto' && /^(auto|0px)$/.test(String(values.get('min-height')))
+}
 
 /** Adjoining vertical margins in block layout become one. @param {...number} margins */
 const collapse = (...margins) => Math.max(0, ...margins) + Math.min(0, ...margins)
@@ -81,7 +92,8 @@ function atItsPlace(box, style, rect, flow) {
   const top = parseFloat(style.marginTop) || 0
   const margins = stack.collapses ? collapse(top, flow.before.margin) : top + flow.before.margin
   let start = flow.before.bottom + margins + stack.gap
-  if (style.clear && style.clear !== 'none') start = Math.max(start, flow.float)
+  if (/^(both|left|inline-start)$/.test(style.clear)) start = Math.max(start, flow.left)
+  if (/^(both|right|inline-end)$/.test(style.clear)) start = Math.max(start, flow.right)
   if (rect.top >= start - 1) return -Infinity
   return start + rect.height + (parseFloat(style.marginBottom) || 0)
 }
@@ -137,10 +149,13 @@ function lowestContent(win, parent, box, flow) {
       }
       // A relative offset moves the box and not what follows it.
       if (style.position === 'relative') bottom -= parseFloat(style.top) || 0
-      if (floated) flow.float = Math.max(flow.float, bottom + margin)
-      else if (inFlow && !rect.height && flow.before && stacking(box)?.collapses) {
-        // An empty block's margins join the ones around it.
-        flow.before.margin = collapse(flow.before.margin, parseFloat(style.marginTop) || 0, margin)
+      if (floated) {
+        const side = /right|inline-end/.test(style.cssFloat) ? 'right' : 'left'
+        flow[side] = Math.max(flow[side], bottom + margin)
+      } else if (inFlow && !rect.height && stacking(box)?.collapses) {
+        // An empty block's margins join the ones around it, and its own are already above it.
+        if (flow.before) flow.before.margin = collapse(flow.before.margin, parseFloat(style.marginTop) || 0, margin)
+        else flow.before = { bottom, margin: 0 }
       } else if (inFlow) {
         flow.before = { bottom, margin }
         placed = true
@@ -156,6 +171,7 @@ function lowestContent(win, parent, box, flow) {
         flow.before &&
         inner.before &&
         /^(block|list-item|)$/.test(style.display) &&
+        sizedByContent(element) &&
         !parseFloat(style.paddingBottom) &&
         !parseFloat(style.borderBottomWidth) &&
         Math.abs(inner.before.bottom - rect.bottom) < 1

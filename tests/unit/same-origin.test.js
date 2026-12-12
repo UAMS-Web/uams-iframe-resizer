@@ -20,7 +20,10 @@ function page(html, { viewport, scrollHeight, root, body }) {
   Object.defineProperty(doc.documentElement, 'scrollHeight', { value: scrollHeight })
   box(doc.documentElement, root)
   box(doc.body, body)
-  for (const element of doc.body.querySelectorAll('[data-bottom]')) box(element, Number(element.dataset.bottom), Number(element.dataset.height ?? 10))
+  for (const element of doc.body.querySelectorAll('[data-bottom]')) {
+    box(element, Number(element.dataset.bottom), Number(element.dataset.height ?? 10))
+    element.computedStyleMap = () => new Map([['height', element.style.height || 'auto'], ['min-height', '0px']])
+  }
   return doc
 }
 
@@ -97,6 +100,9 @@ describe('measureHeight', () => {
   it.each([
     // The last paragraph's margin passes through the wrapper that holds it.
     ['a wrapper', before('', 400, 400, before('margin-bottom: 30px')) + footer(), 470],
+    ['a wrapper with a set height', before('height: 400px', 400, 400, before('margin-bottom: 30px')) + footer(), 440],
+    ['a float it does not clear', block + before('float: right', 700, 300) + footer('bottom: 0px; clear: left'), 700],
+    ['a first, empty block', before('margin: 50px 0px', 50, 0, '') + footer('bottom: 0px', 20), 100],
     ['a padded wrapper', before('padding-bottom: 1px', 400, 400, before('margin-bottom: 30px')) + footer(), 440],
     // `display: contents` leaves its children in the flow of the box around it.
     ['display: contents before', `<div style="display: contents">${block}</div>` + footer(), 440],

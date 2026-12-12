@@ -1,4 +1,4 @@
-/*! uams-iframe-resizer 0.3.0 | MIT License | https://github.com/UAMS-Web/uams-iframe-resizer */
+/*! uams-iframe-resizer 0.4.0 | MIT License | https://github.com/UAMS-Web/uams-iframe-resizer */
 function e(e, t) {
 	return {
 		ns: "uams-iframe-resizer",
@@ -488,7 +488,7 @@ var F = {
 		}
 		return { detach: P(i, r, n) };
 	}
-}, I = "0.3.0";
+}, I = "0.4.0";
 function L(e, t, r = {}) {
 	let i = r.sources ?? [F, r.nativeSizing ? x : n];
 	return _(e, t, {

@@ -33,9 +33,9 @@ Measured in Google Chrome 158, headless, on Windows 11, on the date in `RESULTS.
 
 **Does native sizing work across origins without extra setup?** No, and not within one origin either. The meta tag needs `content="allow-origins=..."`. With `*` or the parent's origin the frame was sized, same origin and cross origin alike. With no `content`, or another origin, it stayed at 150px.
 
-**Does a form that grows after load follow without `requestResize()`?** No. A page grown by 300px stayed at its first height, and a page that appended rows on a timer was held at 100px of 700px. With `requestResize()` the frame followed by the next 16ms reading.
+**Does a form that grows after load follow without `requestResize()`?** No. A page grown by 300px stayed at its first height, and a page that appended rows on a timer was held at 100px of 700px. With `requestResize()` the frame followed, with one change of height at each stage.
 
-**How long does a change take to reach the frame, and what does it cost?** See the cost table. On the large page the resizer's measurement, including the layout it forces, took about 60ms. A change was rendered at the frame's new height after about 120 to 150ms with the resizer and about 70 to 80ms with native sizing, and on the small page both took under 15ms. These are same-origin frames, and the figures moved by some milliseconds between runs. The cost a child script adds to the form's page is not measured, because there is no child script.
+**How long does a change take to reach the frame, and what does it cost?** See the cost table. On the large page the resizer's measurement, including the layout it forces, took about 60ms. A change was rendered at the frame's new height after about 120 to 150ms with the resizer and about 70 to 100ms with native sizing, and on the small page both took under 15ms. These are same-origin frames, and the figures moved by up to about 30ms between runs. The cost a child script adds to the form's page is not measured, because there is no child script.
 
 The budget for #14, set from these figures on this machine: one measurement within 100ms, and a change rendered at the parent within 250ms on the large page and 50ms on the small one.
 

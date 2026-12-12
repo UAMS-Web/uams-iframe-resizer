@@ -1,6 +1,8 @@
 /**
  * The parent core: one frame at a time, sized by a sizing source, with its state reported to the host.
  */
+import { bringIntoView } from './bring-into-view.js'
+import { read } from './protocol.js'
 
 /** @typedef {'pending' | 'answered' | 'no-answer'} FrameState */
 
@@ -45,6 +47,8 @@
  *   A page with more scrolls inside the frame.
  * @property {boolean} [nativeSizing] Let the browser size a frame whose page opted in to
  *   `frame-sizing: content-height`, where the browser supports it. Off by default.
+ * @property {boolean} [bringIntoView] Scroll the host page to the frame's top when the form's page asks for
+ *   it through the child script. Off by default.
  * @property {(state: FrameState, previous: FrameState, frame: HTMLIFrameElement) => void} [onStateChange]
  *   Called once for each change of state, which for a same-origin frame can be before `resize` returns.
  * @property {SizingSource[]} [sources] Sources to try, in order. Defaults to the built-in ones.
@@ -101,7 +105,8 @@ function normalizeOrigin(origin) {
  * Starts sizing one frame. Calling it again for the same frame tears the earlier call down first.
  *
  * The script sets the frame's `height` style, and with native sizing `frame-sizing` and `max-height` too. It
- * never changes scrolling, focus or any attribute such as `title`, `tabindex` or ARIA.
+ * never changes focus or any attribute such as `title`, `tabindex` or ARIA, and it scrolls the page only for a
+ * form that asks, with `bringIntoView` on.
  *
  * @param {HTMLIFrameElement} frame
  * @param {string} origin The only origin whose messages may size the frame.
@@ -242,6 +247,11 @@ export function createResizer(frame, origin, options) {
   function onMessage(event) {
     if (event.origin !== allowed) return
     if (!frame.contentWindow || event.source !== frame.contentWindow) return
+    // Handled here rather than by a source, so that it works however the frame is sized.
+    if (read(event.data)?.type === 'reveal') {
+      if (options.bringIntoView) bringIntoView(frame)
+      return
+    }
     source?.message?.(event.data)
   }
 

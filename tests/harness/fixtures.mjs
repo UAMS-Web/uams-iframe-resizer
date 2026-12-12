@@ -99,7 +99,7 @@ const stepHtml = (step, action) =>
  * The script every harness form runs. The parent tells it what to do by message, which works across
  * origins, and it asks for a native resize after each change when the run says so.
  */
-const driver = (requestResize, mode) => `<script>
+const driver = (requestResize, mode, reveal) => `<script>
 addEventListener('message', async (event) => {
   const act = event.data && event.data.harness
   if (!act) return
@@ -140,11 +140,17 @@ addEventListener('message', async (event) => {
     }
     byId('one').hidden = act === 'next'
     byId('two').hidden = act !== 'next'
+    ${reveal ? 'window.uamsIframeResizeChild?.bringIntoView()' : ''}
   }
   ${requestResize ? "if ('requestResize' in window) window.requestResize()" : ''}
 })
 ${requestResize ? "addEventListener('load', () => { if ('requestResize' in window) window.requestResize() })" : ''}
-</script>`
+</script>${
+  // A step that is a new page asks as it arrives. The first page has no step in its address.
+  reveal && mode === 'reload'
+    ? "<script>if (new URL(location.href).searchParams.has('step')) window.uamsIframeResizeChild?.bringIntoView()</script>"
+    : ''
+}`
 
 /** Posts a height to the parent, standing in for a postMessage source. */
 const poster = (height) =>
@@ -196,5 +202,5 @@ export function formPage(query, parentOrigin) {
   else content = LAYOUTS[query.get('layout') || 'plain']
 
   const post = query.get('post') ? poster(Number(query.get('post'))) : ''
-  return page({ head, style: content.style, body: content.body + driver(requestResize, mode) + post })
+  return page({ head, style: content.style, body: content.body + driver(requestResize, mode, query.get('reveal') === '1') + post })
 }

@@ -52,7 +52,7 @@ function formUrl(origin, query) {
  * `native+css`, `native+script` (an explicit height as well), `native+core` (both), `option` (the resizer
  * with its native sizing option, over a starting height of 250px), or `fixed`.
  */
-async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
+async function frameForm({ sizing, origin, query, parentLate, offscreen, bringIntoView }) {
   stage.textContent = ''
   const frame = document.createElement('iframe')
   frame.title = 'form'
@@ -94,6 +94,7 @@ async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
       timeout: 3000,
       onStateChange: (state) => states.push(state),
       ...(sizing === 'option' ? { nativeSizing: true } : {}),
+      bringIntoView,
       ...(query.post ? { sources: [message] } : {}),
     })
   }
@@ -122,6 +123,13 @@ async function isFramed(frame, origin) {
 
 const origins = () => ({ same: location.origin, cross: formOrigin, site: siteOrigin })
 
+/** Whether the frame's top edge can be seen in the stage, which is what scrolls. */
+function inView(frame) {
+  const top = frame.getBoundingClientRect().top
+  const around = stage.getBoundingClientRect()
+  return top >= around.top - 1 && top < around.bottom
+}
+
 async function run(scenario) {
   const origin = origins()[scenario.origin]
   const { frame, handle, states, started, recording } = await frameForm({ ...scenario, origin })
@@ -136,7 +144,10 @@ async function run(scenario) {
   for (const action of scenario.actions || []) {
     let topBefore
     if (scenario.query.steps) {
-      stage.scrollTop += frame.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom
+      // A visitor at the step's button, or, where the frame may be brought into view, one scrolled past its top.
+      stage.scrollTop += scenario.query.reveal
+        ? frame.getBoundingClientRect().top - stage.getBoundingClientRect().top + 200
+        : frame.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom
       topBefore = Math.round(frame.getBoundingClientRect().top)
     }
     const since = performance.now()
@@ -156,6 +167,7 @@ async function run(scenario) {
       messages,
       topBefore,
       top: topBefore === undefined ? undefined : Math.round(frame.getBoundingClientRect().top),
+      inView: topBefore === undefined ? undefined : inView(frame),
     })
   }
   recording.stop()
@@ -271,6 +283,18 @@ function scenarios() {
       query: { steps: mode, meta: 'star', request: '1' },
       actions: steps,
     })
+  }
+  // A form that asks for its top to be shown at each step, with the host's option on and, as the control, off.
+  for (const mode of ['swap', 'reload']) {
+    for (const on of [true, false]) {
+      add(`reveal/steps-${mode}/${on ? 'on' : 'off'}`, {
+        sizing: 'core',
+        bringIntoView: on,
+        needed: STEPS.one,
+        query: { steps: mode, child: '1', reveal: '1' },
+        actions: steps,
+      })
+    }
   }
   for (const size of ['small', 'large']) {
     for (const [origin, sizing] of [

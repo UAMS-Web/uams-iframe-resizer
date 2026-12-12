@@ -41,6 +41,7 @@ The script adds that one global, uses no `eval` and adds no `script` or `style` 
 | `options.timeout` | Milliseconds a frame may stay unanswered before it reports `no-answer`. Default 10000. |
 | `options.maxHeight` | The tallest content height the frame is given, in CSS pixels. Default 20000. A longer page scrolls inside the frame. |
 | `options.onStateChange` | Called as `(state, previous, frame)` once for each change of state. |
+| `options.bringIntoView` | Scroll the page to the frame when [the form asks](#bringing-a-frame-into-view). Default `false`. |
 | `options.nativeSizing` | Let the browser size a frame whose page [opted in](#native-sizing), where the browser supports it. Default `false`. |
 | `options.sources` | Sizing sources to try in order. The first that accepts the frame is the only one applied. The default is `[sameOrigin, childProtocol]`, and with `nativeSizing` it is `[sameOrigin, nativeSizing]`. The ES module build exports all three, and a list given here replaces the default whatever the option says. |
 
@@ -58,7 +59,7 @@ A frame reports `no-answer` once: a page that loads after the time has run out d
 
 ### What the script does not touch
 
-It sets the frame's `height` style and nothing else, except under [native sizing](#native-sizing). It never changes scrolling, so a frame that never answers stays reachable, never moves focus, and leaves `title`, `tabindex` and ARIA attributes as the page gave them.
+It sets the frame's `height` style and nothing else, except under [native sizing](#native-sizing). It scrolls the page only for a form that asks to be [brought into view](#bringing-a-frame-into-view), and never stops the page or the frame from being scrolled, so a frame that never answers stays reachable. It never moves focus, and leaves `title`, `tabindex` and ARIA attributes as the page gave them.
 
 ### Sizing a same-origin frame
 
@@ -78,7 +79,7 @@ A form on another origin is sized when its page loads `dist/uams-iframe-resizer-
 | Where it goes | A classic script tag, in the `head` or the `body`, with or without `async` or `defer`. It can load before or after the host's parent script, or be added to the page later by another script. A `type="module"` script does not work, since it cannot read its own tag. |
 | Not framed | The script does nothing. |
 | Another parent | The script sends nothing but a greeting addressed to the allowed origins, which the browser does not deliver to any other, and it ignores every message from any other. |
-| What it adds | One global, `uamsIframeResizeChild`, with `version` and `destroy()`. No elements, attributes or styles. It watches the page only once an allowed parent has asked. |
+| What it adds | One global, `uamsIframeResizeChild`, with `version`, `bringIntoView()` and `destroy()`. No elements, attributes or styles. It watches the page only once an allowed parent has asked. |
 | `destroy()` | Removes every listener, observer and the global, and tells the parent to give the frame its starting height back. |
 | Multi-step forms | A step swapped on the same page, and a step that loads a new page, are both followed. The new page needs the script too. |
 
@@ -89,6 +90,29 @@ The form's own content security policy must allow the script (`script-src`). The
 **Cost.** Each batch of changes is measured once, in the next animation frame, or by a 100ms timer where the browser holds animation frames back, as it does for a cross-origin frame off the screen. The browser delays timers in such a frame too, so a change there can take about a second to be reported. There is no polling. On a page of 20,000 elements, on one Windows machine, a change's height reached the parent in under 200ms; see the [harness results](tests/harness/RESULTS.md). A form on the same site as its host, such as two subdomains of one domain, shares the host's browser process, and on that large page the frame took about 220 to 350ms, from run to run, to be redrawn at the new height.
 
 **At the first load** a host can see the state go from `answered` back to `pending` and to `answered` again, when the script answers before the frame has finished loading. A host that shows its fallback link only for `no-answer` is not affected.
+
+## Bringing a frame into view
+
+A form with several steps changes height at each one, while the host page stays where it was, so a visitor who clicks Next low on a tall step can land partway down the next. The form's page asks for its top to be shown with one call at each step change:
+
+```js
+window.uamsIframeResizeChild?.bringIntoView()
+```
+
+The host turns it on for the frame:
+
+```js
+uamsIframeResize(frame, 'https://forms.example.org', { bringIntoView: true })
+```
+
+| Point | Behavior |
+| --- | --- |
+| When | For a step swapped on the same page, call it after the swap. For a step that is a new page, call it on that page, after the child script's tag, and not on the first step, which would scroll a visitor who has only opened the host page. |
+| What the host does | Scrolls just far enough for the frame's top edge to be visible, and nothing when it already is. |
+| A fixed or sticky header | Give the frame a `scroll-margin-top` of the header's height, such as `iframe { scroll-margin-top: 80px }`. A top under that margin counts as out of sight. |
+| Reduced motion | For a visitor who asked for it, the page jumps instead of gliding. |
+| What the message cannot do | It carries no position, so a form cannot choose where the host scrolls, cannot bring anything but its own frame into view, and learns nothing about the host page. It can ask again at any time, so turn it on only for a form that is trusted to move the page. |
+| A same-origin frame | Needs the child script for the call, like any other. |
 
 ## Native sizing
 
@@ -151,6 +175,7 @@ Each message is an object sent with `postMessage`, carrying `ns: "uams-iframe-re
 | `height` | child | `height` is the content height in CSS pixels, a positive number. Sent when it changes. |
 | `bye` | parent | Stop watching until the next `hello`. Sent on teardown and before a new `hello`. |
 | `bye` | child | The child was removed. The parent gives the frame its starting height back. |
+| `reveal` | child | The form's page asks for the frame's top to be shown. It carries nothing else, and a parent without `bringIntoView` ignores it. |
 
 ## Pinning a version
 

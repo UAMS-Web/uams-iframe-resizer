@@ -185,6 +185,9 @@ export function formPage(query, parentOrigin) {
     const accepted = query.get('allow') === 'other' ? 'https://other.example' : parentOrigin
     head += childScript(accepted, child === 'late')
   }
+  // One more request, this long after the page has loaded.
+  const late = Number(query.get('late'))
+  if (late) head += `<script>addEventListener('load',()=>setTimeout(()=>window.requestResize?.(),${late}))</script>`
   const requestResize = query.get('request') === '1'
   const mode = query.get('steps') || ''
 

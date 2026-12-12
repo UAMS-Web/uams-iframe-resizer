@@ -57,6 +57,15 @@ function handle(request, response) {
   }
   if (url.pathname === '/') return send('text/html', PARENT)
   if (STATIC[url.pathname]) return send('text/javascript', file(STATIC[url.pathname]))
+  if (url.pathname === '/host-page') {
+    const late = url.searchParams.get('late')
+    const form = `${siteOrigin}/form?${new URLSearchParams({ meta: 'star', ...(late ? { late } : {}) })}`
+    return send(
+      'text/html',
+      `<!doctype html><body style="margin:0"><iframe style="width:400px;height:250px;border:0;display:block" src="${form}"></iframe>` +
+        `<script type="module">import { resize } from '/dist/uams-iframe-resizer.esm.js'; resize(document.querySelector('iframe'), '${siteOrigin}', { nativeSizing: true })</script>`,
+    )
+  }
   if (url.pathname === '/harness/config') return send('application/json', JSON.stringify({ formOrigin, siteOrigin }))
   if (url.pathname === '/late.svg') {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400"><rect width="200" height="400"/></svg>'
@@ -126,7 +135,7 @@ function close() {
   }
 }
 
-const limit = setTimeout(() => finish({ error: 'the browser posted no results within 10 minutes' }), 600000)
+const limit = setTimeout(() => finish({ error: 'the browser posted no results within 15 minutes' }), 900000)
 const results = await finished
 clearTimeout(limit)
 close()

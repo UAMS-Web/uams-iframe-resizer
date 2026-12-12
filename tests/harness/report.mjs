@@ -1,0 +1,84 @@
+// Turns what the parent posted into the results document.
+import { controlHolds, judgeRun, readingHolds, TOLERANCE } from './evaluate.mjs'
+
+const table = (head, rows) =>
+  [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((row) => `| ${row.join(' | ')} |`)].join(
+    '\n',
+  )
+
+/** The browser's name and version, from what it says about itself. */
+export function browserName({ brands, userAgent }) {
+  const brand = brands?.find(({ brand }) => !/Not.A.Brand|^Chromium$/i.test(brand))
+  if (brand) return `${brand.brand} ${brand.version}`
+  return userAgent.match(/(Edg|Chrome|Firefox)\/[\d.]+/)?.[0] ?? userAgent
+}
+
+/**
+ * @returns {{ markdown: string, ok: boolean }} `ok` is false when the harness could not show it can fail.
+ */
+export function report(results, { date, system, headed }) {
+  const ok = controlHolds(results.runs)
+  const shown = (s) => {
+    const height = s.verdict === 'unsettled' ? `still changing at ${s.height}` : s.height
+    return `${s.name} ${height}/${s.needed ?? 'none'}: ${s.verdict}`
+  }
+  const shifts = (s) => (s.changes ? `${s.changes} (${s.moved}px), ${s.ms}ms` : 'none')
+  const runs = results.runs.map((run) => {
+    const { stages } = judgeRun(run)
+    return [
+      `\`${run.id}\``,
+      stages.map(shown).join('; '),
+      stages.map(shifts).join('; '),
+      stages
+        .filter((s) => s.top !== undefined)
+        .map((s) => `${s.topBefore} to ${s.top}`)
+        .join('; ') || '-',
+      run.states.join(' > ') || '-',
+    ]
+  })
+  const methods = Object.keys(results.readings[0].short)
+  const readings = results.readings.map((r) => [
+    `\`${r.layout}\``,
+    r.needed ?? 'none',
+    ...methods.map((method) => {
+      const pair = { short: r.short[method], tall: r.tall[method], needed: r.needed }
+      const wrong = r.needed !== null && !readingHolds(pair)
+      return `${pair.short} / ${pair.tall}${wrong ? ' (wrong)' : ''}`
+    }),
+    `${r.follows.atOnce} / ${r.follows.later}`,
+  ])
+
+  const markdown = `# Harness results
+
+Written by \`npm run harness\`. Do not edit by hand.
+
+- Date: ${date}
+- Browser: ${browserName(results)}${headed ? '' : ', headless'}
+- System: ${system}
+- \`CSS.supports('frame-sizing', 'content-height')\`: ${results.native}
+- Not measured: Firefox and Safari.
+- Controls (a form that refuses framing fails the "frame sized" check, and one that allows it passes): ${ok ? 'held' : '**FAILED, so no result below can be trusted**'}
+
+## Runs
+
+Each stage reads "height/needed: verdict", in CSS pixels, with a tolerance of ${TOLERANCE}. "unsettled" is a height still changing after 10s, and "no-fit" a page that no height fits. "Shift" is, for each stage, how many times the rendered height changed, the pixels the content below the frame moved in total, and the time from setting the address or asking for the change to the last of them. The multi-step runs have content above and below the frame, and each step starts with the frame's bottom at the bottom of the viewport; "top" is the frame's top before and after the step, which shows only whether sizing scrolled the parent, since nothing is clicked or focused inside the frame.
+
+${table(['Run', 'Stages', 'Shift by stage', 'Top by step', 'Resizer states'], runs)}
+
+## Height readings by layout
+
+Each cell is the reading in a 150px frame and in a 2000px frame. The last column is how many pixels the content grew when only the frame was made 100px taller, at once and 300ms later.
+
+${table(['Layout', 'Needed', ...methods, 'Follows the frame'], readings)}
+
+## Cost
+
+All of these are same-origin frames. One measurement is the resizer's content walk after a change that needs a new layout (median of 9). The other columns are the time from a change in the page to the first rendered frame with the new height (median of 5), with \`requestResize()\` called for native sizing.
+
+${table(
+  ['Page', 'Elements', 'One measurement, ms', 'Resizer, HTML change, ms', 'Resizer, CSS change, ms', 'Native, HTML change, ms', 'Native, CSS change, ms'],
+  results.cost.map((c) => [c.size, c.elements, c.measureMs, c['core.html'], c['core.css'], c['native.html'], c['native.css']]),
+)}
+`
+  return { markdown, ok }
+}

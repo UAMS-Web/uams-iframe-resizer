@@ -11,7 +11,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "harness": "node tests/harness/run.mjs"
   },
   "devDependencies": {
     "jsdom": "31.2.0",

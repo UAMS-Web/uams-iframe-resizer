@@ -60,7 +60,7 @@ It sets the frame's `height` style and nothing else. It never changes scrolling,
 
 ### Sizing a same-origin frame
 
-The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, would grow without end, so the script stops after a few such steps and the frame keeps a scroll bar.
+The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, would grow without end, so the script stops after a few such steps and the frame keeps a scroll bar. Content that grows on every animation frame can end at most one frame's growth short.
 
 ## Pinning a version
 

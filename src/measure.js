@@ -18,6 +18,24 @@ function pixels(win, element, property) {
 }
 
 /**
+ * The child nodes of an element that are on the page. A closed `details` shows only its summary, though the
+ * rest still has boxes, and `content-visibility: hidden` does the same to any element.
+ *
+ * @param {Element} parent
+ * @param {CSSStyleDeclaration} style
+ * @returns {Iterable<Node>}
+ */
+function shownChildren(parent, style) {
+  if (style.contentVisibility === 'hidden') return []
+  if (parent.tagName === 'DETAILS' && !parent.hasAttribute('open')) {
+    return Array.from(parent.children)
+      .filter((child) => child.tagName === 'SUMMARY')
+      .slice(0, 1)
+  }
+  return parent.childNodes
+}
+
+/**
  * The lowest edge, in viewport coordinates, reached by the content of `parent`.
  *
  * @param {Window} win
@@ -26,7 +44,7 @@ function pixels(win, element, property) {
  */
 function lowestContent(win, parent) {
   let lowest = -Infinity
-  for (const node of parent.childNodes) {
+  for (const node of shownChildren(parent, win.getComputedStyle(parent))) {
     if (node.nodeType === 3) {
       if (!node.textContent || !node.textContent.trim()) continue
       const range = parent.ownerDocument.createRange()

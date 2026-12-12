@@ -139,6 +139,32 @@ describe('states and the timer', () => {
     expect(handle.state).toBe('answered')
   })
 
+  it('takes an answer that sets no height, for a source that leaves sizing to the browser', () => {
+    const frame = makeFrame({ style: 'height: 600px' })
+    const source = fakeSource()
+    const handle = start(frame, { sources: [source] })
+    post(frame, 900)
+    load(frame)
+    source.context.answer()
+    vi.advanceTimersByTime(60000)
+    expect(handle.state).toBe('answered')
+    expect(frame.style.height).toBe('600px')
+  })
+
+  it('stays whole when the host callback throws, and throws the error again later', () => {
+    const frame = makeFrame()
+    const eager = { name: 'eager', attach: ({ size }) => (size(300), { detach: vi.fn() }) }
+    const handle = start(frame, {
+      sources: [eager],
+      onStateChange() {
+        throw new Error('host bug')
+      },
+    })
+    expect(handle.state).toBe('answered')
+    expect(frame.style.height).toBe('300px')
+    expect(() => vi.advanceTimersByTime(1)).toThrow('host bug')
+  })
+
   it('ignores a size from a source it has detached', () => {
     const frame = makeFrame()
     const source = fakeSource()

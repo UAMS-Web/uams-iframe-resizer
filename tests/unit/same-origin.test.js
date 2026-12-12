@@ -53,6 +53,17 @@ describe('measureHeight', () => {
     expect(measureHeight(doc)).toBe(120)
   })
 
+  it('counts only the summary of a closed details', () => {
+    const closed = '<details data-bottom="20"><summary data-bottom="20">s</summary><div data-bottom="1000">x</div></details>'
+    expect(measureHeight(page(closed, stretched))).toBe(20)
+    expect(measureHeight(page(closed.replace('<details ', '<details open '), stretched))).toBe(1000)
+  })
+
+  it('leaves out what content-visibility hides', () => {
+    const doc = page('<div style="content-visibility: hidden" data-bottom="30"><p data-bottom="900">x</p></div>', stretched)
+    expect(measureHeight(doc)).toBe(30)
+  })
+
   it('reports nothing for an empty page', () => {
     expect(measureHeight(page('', stretched))).toBe(0)
   })
@@ -107,9 +118,70 @@ describe('followHeight', () => {
     run()
     expect(heights.length).toBeLessThan(8)
     const stopped = heights.length
+    // A page that rewrites an attribute on every resize, and any later change, must not restart the climb.
+    for (let i = 0; i < 20; i += 1) {
+      listeners.mutation()
+      run()
+    }
+    expect(heights.length).toBe(stopped)
+    // New content in such a page is followed by a step, and the climb stops again.
+    state.extra = 200
+    listeners.mutation()
+    run()
+    expect(heights.length).toBe(stopped + 1)
+    // Content that no longer follows the frame is reported again.
+    state.extra = -40
     listeners.mutation()
     run()
     expect(heights.length).toBeGreaterThan(stopped)
+    stop()
+  })
+
+  it('keeps following a page that grows while its frame stays ahead of it', () => {
+    const { doc, state, listeners } = runaway()
+    state.extra = 0
+    const heights = []
+    const frames = []
+    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
+    let content = 100
+    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: content, height: 1, width: 1 })
+    const run = () => {
+      while (frames.length) frames.shift()()
+    }
+    const stop = followHeight(doc, scheduler, (height) => {
+      heights.push(height)
+      state.viewport = height
+    })
+    for (let i = 0; i < 12; i += 1) {
+      content += 40
+      listeners.mutation()
+      run()
+      // The browser tells the page its window was resized before the next change arrives.
+      listeners.resize?.()
+      run()
+    }
+    expect(heights.at(-1)).toBe(580)
+    stop()
+  })
+
+  it('ends at most one step short when every frame both resizes and grows the page', () => {
+    const { doc, state, listeners } = runaway()
+    let content = 100
+    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: content, height: 1, width: 1 })
+    const frames = []
+    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
+    const heights = []
+    state.viewport = 100
+    const stop = followHeight(doc, scheduler, (height) => {
+      heights.push(height)
+      state.viewport = height
+    })
+    for (let i = 0; i < 30; i += 1) {
+      content += 10
+      listeners.mutation()
+      while (frames.length) frames.shift()()
+      expect(content - heights.at(-1)).toBeLessThanOrEqual(10)
+    }
     stop()
   })
 })
@@ -133,12 +205,31 @@ describe('the same-origin source', () => {
   function loaded(height) {
     const doc = document.implementation.createHTMLDocument('form')
     const listeners = []
+    // Every listener and observer the source adds is listed here until it is removed.
+    const drop = (name) => listeners.splice(listeners.indexOf(name), 1)
     const view = {
-        scrollY: 0,
-        getComputedStyle: (element) => window.getComputedStyle(element),
-        MutationObserver: window.MutationObserver,
-        addEventListener: (type) => listeners.push(type),
-        removeEventListener: (type) => listeners.splice(listeners.indexOf(type), 1),
+      scrollY: 0,
+      getComputedStyle: (element) => window.getComputedStyle(element),
+      MutationObserver: class extends window.MutationObserver {
+        observe(target, options) {
+          listeners.push('MutationObserver')
+          super.observe(target, options)
+        }
+        disconnect() {
+          drop('MutationObserver')
+          super.disconnect()
+        }
+      },
+      ResizeObserver: class {
+        observe() {
+          if (!listeners.includes('ResizeObserver')) listeners.push('ResizeObserver')
+        }
+        disconnect() {
+          drop('ResizeObserver')
+        }
+      },
+      addEventListener: (type) => listeners.push(type),
+      removeEventListener: (type) => drop(type),
     }
     Object.defineProperty(doc.documentElement, 'clientHeight', { value: 10000 })
     Object.defineProperty(doc.documentElement, 'scrollHeight', { value: 0 })
@@ -156,8 +247,14 @@ describe('the same-origin source', () => {
       body: doc.body,
       createElement: (name) => doc.createElement(name),
       createRange: () => doc.createRange(),
-      addEventListener: doc.addEventListener.bind(doc),
-      removeEventListener: doc.removeEventListener.bind(doc),
+      addEventListener: (type, fn, capture) => {
+        listeners.push(`document ${type}`)
+        doc.addEventListener(type, fn, capture)
+      },
+      removeEventListener: (type, fn, capture) => {
+        drop(`document ${type}`)
+        doc.removeEventListener(type, fn, capture)
+      },
     }
     return { doc: stand, state, listeners }
   }
@@ -173,6 +270,7 @@ describe('the same-origin source', () => {
     doc.body.append(doc.createElement('p'))
     await vi.waitFor(() => expect(frame.style.height).toBe('410px'))
 
+    expect(listeners).toEqual(expect.arrayContaining(['MutationObserver', 'ResizeObserver', 'resize', 'document load']))
     handle.destroy()
     expect(listeners).toEqual([])
     state.height = 999
@@ -200,9 +298,10 @@ describe('the same-origin source', () => {
     expect(next.attach).toHaveBeenCalled()
   })
 
-  it('passes over the empty document a frame holds before its page arrives', () => {
-    const frame = document.createElement('iframe')
-    document.body.append(frame)
+  it('passes over the document a frame holds before its page arrives', () => {
+    const blank = loaded(150).doc
+    blank.location.href = 'about:blank'
+    const { frame } = frameWith(blank)
     handle = resize(frame, window.location.origin)
     expect(handle.state).toBe('pending')
     expect(frame.style.height).toBe('')

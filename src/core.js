@@ -12,6 +12,8 @@
  * @property {string} origin The origin allowed for the frame.
  * @property {(height: number) => void} size Sets the frame's content height in CSS pixels and marks the
  *   frame answered. Calls made after the source is detached are ignored.
+ * @property {() => void} answer Marks the frame answered without setting a height, for a source that leaves
+ *   the sizing to the browser. A height set earlier is taken off.
  */
 
 /**
@@ -39,7 +41,7 @@
  * @property {number} [timeout] Milliseconds a frame may stay unanswered before it reports `no-answer`.
  *   Default 10000.
  * @property {(state: FrameState, previous: FrameState, frame: HTMLIFrameElement) => void} [onStateChange]
- *   Called once for each change of state.
+ *   Called once for each change of state, which for a same-origin frame can be before `resize` returns.
  * @property {SizingSource[]} [sources] Sources to try, in order. Defaults to the built-in ones.
  */
 
@@ -121,7 +123,14 @@ export function createResizer(frame, origin, options) {
     if (next === state) return
     const previous = state
     state = next
-    onStateChange?.(next, previous, frame)
+    try {
+      onStateChange?.(next, previous, frame)
+    } catch (error) {
+      // Thrown again on its own turn: the host still hears of it, and the resizer is left whole.
+      view.setTimeout(() => {
+        throw error
+      })
+    }
   }
 
   function restoreHeight() {
@@ -165,6 +174,12 @@ export function createResizer(frame, origin, options) {
           if (destroyed || mine !== cycle) return
           if (!Number.isFinite(height) || height <= 0) return
           applyHeight(height)
+          view.clearTimeout(timer)
+          setState('answered')
+        },
+        answer() {
+          if (destroyed || mine !== cycle) return
+          restoreHeight()
           view.clearTimeout(timer)
           setState('answered')
         },

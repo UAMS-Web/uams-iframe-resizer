@@ -6,9 +6,13 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 
 const banner = `/*! uams-iframe-resizer ${version} | MIT License | https://github.com/UAMS-Web/uams-iframe-resizer */`
 
-// The build runs twice, one format each, so that each format has its own entry and export shape.
-const format = process.env.FORMAT === 'es' ? 'es' : 'iife'
-const file = format === 'es' ? 'uams-iframe-resizer.esm.js' : 'uams-iframe-resizer.js'
+// The build runs once for each built file, so that each has its own entry and export shape.
+const OUTPUTS = {
+  iife: { entry: 'src/global.js', file: 'uams-iframe-resizer.js', format: 'iife' },
+  es: { entry: 'src/index.js', file: 'uams-iframe-resizer.esm.js', format: 'es' },
+  child: { entry: 'src/child-global.js', file: 'uams-iframe-resizer-child.js', format: 'iife' },
+}
+const output = OUTPUTS[process.env.FORMAT] ?? OUTPUTS.iife
 
 /** Writes dist/manifest.json: the version and the hashes a host can pin each built file by. */
 function manifest() {
@@ -16,12 +20,12 @@ function manifest() {
     name: 'manifest',
     closeBundle() {
       const files = {}
-      for (const name of ['uams-iframe-resizer.js', 'uams-iframe-resizer.esm.js']) {
+      for (const { file: name } of Object.values(OUTPUTS)) {
         let bytes
         try {
           bytes = readFileSync(new URL(`./dist/${name}`, import.meta.url))
         } catch (error) {
-          // The first of the two builds runs before the second file exists.
+          // An earlier build runs before the later files exist.
           if (error.code === 'ENOENT') continue
           throw error
         }
@@ -41,19 +45,20 @@ function manifest() {
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(version) },
   build: {
-    emptyOutDir: format === 'iife',
+    emptyOutDir: output === OUTPUTS.iife,
     target: 'es2020',
     minify: 'oxc',
     lib: {
-      entry: format === 'es' ? 'src/index.js' : 'src/global.js',
+      entry: output.entry,
+      // The child script exports nothing, so no variable of this name is declared for it.
       name: 'uamsIframeResize',
-      formats: [format],
-      fileName: () => file,
+      formats: [output.format],
+      fileName: () => output.file,
     },
     rollupOptions: {
       output: {
         banner,
-        exports: format === 'es' ? 'named' : 'default',
+        exports: output === OUTPUTS.iife ? 'default' : output === OUTPUTS.es ? 'named' : 'none',
       },
     },
   },

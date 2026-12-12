@@ -1,6 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { controlHolds, judge, judgeRun, readingHolds, shift } from '../harness/evaluate.mjs'
+import {
+  BUDGETED,
+  budgetFailures,
+  childFailures,
+  controlHolds,
+  judge,
+  judgeRun,
+  readingHolds,
+  shift,
+} from '../harness/evaluate.mjs'
 import { browserName } from '../harness/report.mjs'
 
 const stage = (height, needed = 400, name = 'loaded') => ({ name, height, needed })
@@ -63,6 +72,33 @@ describe('the harness verdicts', () => {
   it('holds a reading only when it is right in a short and a tall frame', () => {
     expect(readingHolds({ short: 400, tall: 400, needed: 400 })).toBe(true)
     expect(readingHolds({ short: 400, tall: 2000, needed: 400 })).toBe(false)
+  })
+
+  it('fails the child script for a missed height, a resize it should not make, and a burst of changes', () => {
+    const run = (id, ...stages) => ({ id, framed: true, stages })
+    const good = [
+      run('layout/plain/child', stage(400)),
+      run('child/other-parent-origin', stage(150)),
+      run('child/burst', stage(400), { ...stage(700, 700, 'burst'), messages: 1 }),
+      run('layout/plain/native', stage(150)),
+    ]
+    expect(childFailures(good, [])).toEqual([])
+    expect(childFailures([run('layout/plain/child', stage(150))], [])).toEqual(['layout/plain/child: not sized'])
+    expect(childFailures([run('steps/swap/child', stage(150))], [])).toHaveLength(1)
+    expect(childFailures([run('child/other-parent-origin', stage(400))], [])).toHaveLength(1)
+    expect(childFailures([run('child/burst', { ...stage(400), messages: 30 })], [])).toHaveLength(1)
+    // A page sized from the viewport is recorded and not required.
+    expect(childFailures([run('layout/tall/child', stage(900))], ['tall'])).toEqual([])
+    expect(childFailures([run('layout/plain/native', stage(400))], [])).toEqual(['no run used the child script'])
+  })
+
+  it('fails a cost that is over budget or was not measured', () => {
+    const cost = (size, ms) => ({ size, ...Object.fromEntries(BUDGETED.map((figure) => [figure, ms])) })
+    expect(budgetFailures([cost('small', 50), cost('large', 250)])).toEqual([])
+    expect(budgetFailures([cost('small', 51)])).toHaveLength(BUDGETED.length)
+    expect(budgetFailures([cost('large', 251)])).toHaveLength(BUDGETED.length)
+    expect(budgetFailures([{ size: 'small' }])).toHaveLength(BUDGETED.length)
+    expect(budgetFailures([])).toEqual(['no cost was measured'])
   })
 
   it('names the browser by its own brand', () => {

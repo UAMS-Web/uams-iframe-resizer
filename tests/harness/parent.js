@@ -5,7 +5,7 @@ import { measureHeight } from '/src/measure.js'
 import { LAYOUTS, STEPS } from '/harness/fixtures.mjs'
 import { shift } from '/harness/evaluate.mjs'
 
-const { formOrigin } = await (await fetch('/harness/config')).json()
+const { formOrigin, siteOrigin } = await (await fetch('/harness/config')).json()
 const native = CSS.supports('frame-sizing', 'content-height')
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const stage = document.getElementById('stage')
@@ -51,7 +51,7 @@ function formUrl(origin, query) {
  * `sizing` is `core` (the resizer), `native` (`frame-sizing: content-height`), `native+attr`,
  * `native+css`, `native+script` (an explicit height as well), `native+core` (both), or `fixed`.
  */
-async function frameForm({ sizing, origin, query }) {
+async function frameForm({ sizing, origin, query, parentLate, offscreen }) {
   stage.textContent = ''
   const frame = document.createElement('iframe')
   frame.title = 'form'
@@ -69,6 +69,12 @@ async function frameForm({ sizing, origin, query }) {
     stage.prepend(above)
     below.style.height = '1000px'
   }
+  if (offscreen) {
+    const above = document.createElement('div')
+    above.style.height = '3000px'
+    stage.prepend(above)
+  }
+  stage.scrollTop = 0
   const recording = record(frame)
 
   const states = []
@@ -76,6 +82,8 @@ async function frameForm({ sizing, origin, query }) {
   const started = performance.now()
   const load = loaded(frame)
   frame.src = formUrl(origin, query)
+  // The parent script starts after the form, and its child script, are already there.
+  if (parentLate) await load.then(() => sleep(500))
   if (sizing === 'core' || sizing === 'native+core') {
     const message = {
       name: 'harness-message',
@@ -110,7 +118,7 @@ async function isFramed(frame, origin) {
   })
 }
 
-const origins = () => ({ same: location.origin, cross: formOrigin })
+const origins = () => ({ same: location.origin, cross: formOrigin, site: siteOrigin })
 
 async function run(scenario) {
   const origin = origins()[scenario.origin]
@@ -130,12 +138,19 @@ async function run(scenario) {
       topBefore = Math.round(frame.getBoundingClientRect().top)
     }
     const since = performance.now()
+    let messages = 0
+    const count = (event) => {
+      if (event.source === frame.contentWindow && event.data?.type === 'height') messages += 1
+    }
+    addEventListener('message', count)
     tell(frame, action.do)
     const after = await settle(recording, since)
+    removeEventListener('message', count)
     result.stages.push({
       name: action.do,
       needed: action.needed,
       ...after,
+      messages,
       topBefore,
       top: topBefore === undefined ? undefined : Math.round(frame.getBoundingClientRect().top),
     })
@@ -183,6 +198,36 @@ function scenarios() {
     add(`layout/${layout}/native`, { needed: fixture.needed, query: { layout, meta: 'star', request: '1' } })
     add(`layout/${layout}/core`, { needed: fixture.needed, origin: 'same', sizing: 'core', query: { layout } })
   }
+  // The resizer's child script, framed from another origin.
+  const child = (id, rest) => add(id, { sizing: 'core', ...rest, query: { child: '1', ...rest.query } })
+  const added = (fixture) => [
+    { do: 'grow', needed: fixture.grown },
+    { do: 'shrink', needed: fixture.needed },
+  ]
+  for (const [layout, fixture] of Object.entries(LAYOUTS)) {
+    child(`layout/${layout}/child`, {
+      needed: fixture.needed,
+      query: { layout },
+      // A page sized from the viewport has no height to grow to.
+      ...(fixture.viewport ? {} : { actions: added(fixture) }),
+    })
+  }
+  const plain = added(LAYOUTS.plain)
+  child('child/loads-after-parent', { query: { child: 'late' }, actions: plain })
+  child('child/loads-before-parent', { query: {}, parentLate: true, actions: plain })
+  child('child/other-parent-origin', { query: { allow: 'other' } })
+  child('child/css-change', {
+    query: {},
+    actions: [
+      { do: 'pad', needed: 700 },
+      { do: 'unpad', needed: 400 },
+    ],
+  })
+  child('child/burst', { query: {}, actions: [{ do: 'burst', needed: 700 }] })
+  // The browser holds back the animation frames of a frame that is off the screen.
+  child('child/off-screen', { query: {}, offscreen: true, actions: plain })
+  child('steady/child', { needed: 700, query: { layout: 'steady' } })
+  child('child/other-site', { origin: 'site', query: {}, actions: plain })
   for (const [origin, sizing] of [
     ['same', 'core'],
     ['cross', 'native'],
@@ -206,6 +251,7 @@ function scenarios() {
         actions: steps,
       })
     }
+    child(`steps/${mode}/child`, { needed: STEPS.one, query: { steps: mode }, actions: steps })
   }
   for (const size of ['small', 'large']) {
     for (const [origin, sizing] of [
@@ -224,6 +270,15 @@ function scenarios() {
         ],
       })
     }
+    const needed = size === 'large' ? 15000 : 400
+    child(`size/${size}/child`, {
+      needed,
+      query: { size },
+      actions: [
+        { do: 'grow', needed: needed + 300 },
+        { do: 'shrink', needed },
+      ],
+    })
   }
   // Both on one frame: the page needs 400px, and the message says otherwise.
   for (const post of [250, 900]) {
@@ -295,8 +350,31 @@ async function latency(frame, kind, ask) {
 }
 
 /**
+ * The same for a form on another origin with the child script, which is asked to make the change. Returns how
+ * long until its height arrived here, and until the new height was rendered.
+ */
+async function childLatency(frame, act) {
+  await painted()
+  const before = frame.getBoundingClientRect().height
+  let arrived
+  const start = performance.now()
+  const heard = (event) => {
+    if (event.source === frame.contentWindow && event.data?.type === 'height') arrived ??= performance.now() - start
+  }
+  addEventListener('message', heard)
+  tell(frame, act)
+  do {
+    if (performance.now() - start > 5000) throw new Error(`the frame did not follow ${act} from the child`)
+    await painted()
+  } while (frame.getBoundingClientRect().height === before)
+  removeEventListener('message', heard)
+  return { arrived, rendered: performance.now() - start }
+}
+
+/**
  * How long one measurement takes, and how long the frame takes to follow a change, by each way of sizing.
- * Both are same origin, so the parent can make the change and watch the frame on one clock.
+ * The first two are same origin, so the parent can make the change itself. The child script is measured across
+ * origins, from the message that asks for the change, so its figures include that message.
  */
 async function cost(size) {
   const result = { size }
@@ -326,6 +404,27 @@ async function cost(size) {
         await sleep(200)
       }
       result[`${sizing}.${kind}`] = median(times)
+    }
+    handle?.destroy()
+  }
+  // `port` is a form on another port, which shares the parent's process, and `site` one on another site.
+  for (const [name, origin] of [
+    ['port', formOrigin],
+    ['site', siteOrigin],
+  ]) {
+    const { handle, recording } = await frameForm({ sizing: 'core', origin, query: { size, child: '1' } })
+    const frame = stage.querySelector('iframe')
+    await sleep(1000)
+    recording.stop()
+    for (const kind of ['html', 'css']) {
+      const times = []
+      for (let i = 0; i < 5; i += 1) {
+        times.push(await childLatency(frame, `${kind}50`))
+        await sleep(200)
+      }
+      for (const point of ['arrived', 'rendered']) {
+        result[`${name}.${kind}.${point}`] = median(times.map((time) => time[point]))
+      }
     }
     handle?.destroy()
   }

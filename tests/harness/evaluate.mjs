@@ -81,3 +81,61 @@ export function controlHolds(runs) {
 export function readingHolds({ short, tall, needed }) {
   return [short, tall].every((height) => Math.abs(height - needed) <= TOLERANCE)
 }
+
+/** The budget for a change in a framed page to reach the parent, in milliseconds, by page size. */
+export const BUDGET = { small: 50, large: 250 }
+
+/**
+ * Whether the child script did what it is required to. Pages sized from the viewport are recorded and not
+ * required.
+ *
+ * @param {{ id: string, framed: boolean, stages: { name: string, height: number, needed: number, messages?: number }[] }[]} runs
+ * @param {string[]} viewport The layouts sized from the viewport.
+ * @returns {string[]} What failed, empty when nothing did.
+ */
+export function childFailures(runs, viewport) {
+  const mine = runs.filter((run) => run.id.startsWith('child/') || run.id.endsWith('/child'))
+  if (!mine.length) return ['no run used the child script']
+  const exempt = viewport.map((layout) => `layout/${layout}/child`)
+  const failures = []
+  for (const run of mine) {
+    if (exempt.includes(run.id)) continue
+    // A child that was not given this parent must leave the frame as it was.
+    if (run.id === 'child/other-parent-origin') {
+      if (run.stages.some((stage) => stage.height !== 150)) failures.push(`${run.id}: the frame was resized`)
+    } else if (!judgeRun(run).sized) failures.push(`${run.id}: not sized`)
+    if (run.id === 'child/burst' && run.stages.at(-1).messages !== 1) {
+      failures.push(`${run.id}: a burst sent ${run.stages.at(-1).messages} heights`)
+    }
+  }
+  return failures
+}
+
+/**
+ * The height must reach the parent within budget wherever the form is. It must also be rendered within budget
+ * for a form on another site. One that shares the parent's process holds the parent's rendering back while
+ * it lays out and measures itself again, and that figure is recorded only.
+ */
+export const BUDGETED = [
+  'port.html.arrived',
+  'port.css.arrived',
+  'site.html.arrived',
+  'site.css.arrived',
+  'site.html.rendered',
+  'site.css.rendered',
+]
+
+/**
+ * @param {Record<string, any>[]} costs One entry for each page size, with the child's figures by name.
+ * @returns {string[]} The figures that are over budget, or missing.
+ */
+export function budgetFailures(costs) {
+  if (!costs.length) return ['no cost was measured']
+  const failures = []
+  for (const cost of costs) {
+    for (const figure of BUDGETED) {
+      if (!(cost[figure] <= BUDGET[cost.size])) failures.push(`${cost.size} page, ${figure}: ${cost[figure]}ms`)
+    }
+  }
+  return failures
+}

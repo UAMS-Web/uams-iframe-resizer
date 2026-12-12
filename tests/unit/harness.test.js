@@ -79,14 +79,14 @@ describe('the harness verdicts', () => {
     const good = [
       run('layout/plain/child', stage(400)),
       run('child/other-parent-origin', stage(150)),
-      run('child/burst', stage(400), { ...stage(700, 700, 'burst'), changes: 1 }),
+      run('child/burst', stage(400), { ...stage(700, 700, 'burst'), messages: 1 }),
       run('layout/plain/native', stage(150)),
     ]
     expect(childFailures(good, [])).toEqual([])
     expect(childFailures([run('layout/plain/child', stage(150))], [])).toEqual(['layout/plain/child: not sized'])
     expect(childFailures([run('steps/swap/child', stage(150))], [])).toHaveLength(1)
     expect(childFailures([run('child/other-parent-origin', stage(400))], [])).toHaveLength(1)
-    expect(childFailures([run('child/burst', { ...stage(400), changes: 30 })], [])).toHaveLength(1)
+    expect(childFailures([run('child/burst', { ...stage(400), messages: 30 })], [])).toHaveLength(1)
     // A page sized from the viewport is recorded and not required.
     expect(childFailures([run('layout/tall/child', stage(900))], ['tall'])).toEqual([])
     expect(childFailures([run('layout/plain/native', stage(400))], [])).toEqual(['no run used the child script'])

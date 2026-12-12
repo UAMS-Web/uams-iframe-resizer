@@ -16,25 +16,30 @@ function framedPage({ framed = true, ancestor, readyState = 'complete' } = {}) {
   const state = { height: 400, readyState }
   doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: state.height, height: 10, width: 100 })
 
-  /** Every listener and observer that has not been removed. */
-  const open = []
-  const drop = (name) => {
-    const at = open.indexOf(name)
-    if (at >= 0) open.splice(at, 1)
+  /** Every listener, observer and timer that has not been removed. */
+  const held = []
+  const add = (name, what, capture = false) => {
+    if (!held.some((each) => each.name === name && each.what === what && each.capture === capture)) {
+      held.push({ name, what, capture })
+    }
   }
+  const drop = (name, what, capture = false) => {
+    const at = held.findIndex((each) => each.name === name && each.what === what && each.capture === capture)
+    if (at >= 0) held.splice(at, 1)
+  }
+  const open = () => held.map((each) => each.name)
   const observe = (name, Base) =>
     class extends Base {
       observe(...args) {
-        if (!open.includes(name)) open.push(name)
+        add(name, this)
         super.observe?.(...args)
       }
       disconnect() {
-        drop(name)
+        drop(name, this)
         super.disconnect?.()
       }
     }
 
-  const listeners = new Map()
   const frames = []
   const sent = []
   const parent = { postMessage: (data, origin) => sent.push({ ...data, to: origin }) }
@@ -46,16 +51,20 @@ function framedPage({ framed = true, ancestor, readyState = 'complete' } = {}) {
     ResizeObserver: observe('ResizeObserver', class {}),
     requestAnimationFrame: (callback) => frames.push(callback),
     cancelAnimationFrame: (id) => (frames[id - 1] = null),
-    setTimeout: (callback, ms) => setTimeout(callback, ms),
-    clearTimeout: (id) => clearTimeout(id),
-    addEventListener(type, fn) {
-      open.push(type)
-      listeners.set(type, fn)
+    setTimeout(callback, ms) {
+      const id = setTimeout(() => {
+        drop('timer', id)
+        callback()
+      }, ms)
+      add('timer', id)
+      return id
     },
-    removeEventListener(type) {
-      drop(type)
-      listeners.delete(type)
+    clearTimeout(id) {
+      drop('timer', id)
+      clearTimeout(id)
     },
+    addEventListener: (type, fn, capture) => add(type, fn, capture),
+    removeEventListener: (type, fn, capture) => drop(type, fn, capture),
   }
   win.parent = framed ? parent : win
 
@@ -68,12 +77,16 @@ function framedPage({ framed = true, ancestor, readyState = 'complete' } = {}) {
     documentElement: doc.documentElement,
     body: doc.body,
     createRange: () => doc.createRange(),
+    fonts: {
+      addEventListener: (type, fn) => add(`fonts ${type}`, fn),
+      removeEventListener: (type, fn) => drop(`fonts ${type}`, fn),
+    },
     addEventListener(type, fn, capture) {
-      open.push(`document ${type}`)
+      add(`document ${type}`, fn, capture)
       doc.addEventListener(type, fn, capture)
     },
     removeEventListener(type, fn, capture) {
-      drop(`document ${type}`)
+      drop(`document ${type}`, fn, capture)
       doc.removeEventListener(type, fn, capture)
     },
   }
@@ -81,7 +94,7 @@ function framedPage({ framed = true, ancestor, readyState = 'complete' } = {}) {
 
   /** A message arriving at the framed page. */
   const receive = (data, { origin = HOST, source = parent } = {}) =>
-    listeners.get('message')?.({ data, origin, source })
+    held.find((each) => each.name === 'message')?.what({ data, origin, source })
 
   /** Lets mutation records be delivered, then runs the animation frames queued. */
   async function frame() {
@@ -102,8 +115,13 @@ describe('the allowed parent origins', () => {
     ])
   })
 
+  it('takes a list with commas, and an IPv6 address', () => {
+    expect(parseOrigins(`${HOST},${FORMS}, http://[::1]:8080`)).toEqual([HOST, FORMS, 'http://[::1]:8080'])
+  })
+
   it('leaves out everything else, a wildcard included', () => {
-    expect(parseOrigins('* null www.example.org file:///tmp data:text/html,x')).toEqual([])
+    expect(parseOrigins('* null www.example.org file:///tmp data:text/html')).toEqual([])
+    expect(parseOrigins('https://*.example.org https://a.example.org; https://b$.org')).toEqual([])
     expect(parseOrigins(null)).toEqual([])
   })
 })
@@ -120,13 +138,13 @@ describe('the child script', () => {
 
   it('does nothing when the page is not framed', () => {
     const page = start({ framed: false })
-    expect(page.open).toEqual([])
+    expect(page.open()).toEqual([])
     expect(page.sent).toEqual([])
   })
 
   it('does nothing when no parent origin was given', () => {
     const page = start({}, [])
-    expect(page.open).toEqual([])
+    expect(page.open()).toEqual([])
     expect(page.sent).toEqual([])
   })
 
@@ -134,7 +152,7 @@ describe('the child script', () => {
     const page = start()
     await page.frame()
     expect(page.sent).toEqual([{ ...message('hello'), to: HOST }])
-    expect(page.open).toEqual(['message'])
+    expect(page.open()).toEqual(['message'])
   })
 
   it('addresses only the real parent where the browser names it', () => {
@@ -154,7 +172,7 @@ describe('the child script', () => {
     page.state.readyState = 'interactive'
     page.doc.dispatchEvent(new Event('DOMContentLoaded'))
     expect(page.sent).toHaveLength(1)
-    expect(page.open).toEqual(['message'])
+    expect(page.open()).toEqual(['message'])
   })
 
   it('answers each hello with the height, changed or not', () => {
@@ -201,7 +219,7 @@ describe('the child script', () => {
     const page = start()
     page.receive(data, from)
     expect(heights(page.sent)).toEqual([])
-    expect(page.open).toEqual(['message'])
+    expect(page.open()).toEqual(['message'])
   })
 
   it('reports a change when no animation frame comes, as in a frame off the screen', async () => {
@@ -216,11 +234,21 @@ describe('the child script', () => {
     expect(heights(page.sent)).toEqual([400, 700])
   })
 
+  it('adds the height a horizontal scrollbar takes from the frame', () => {
+    const page = start()
+    Object.defineProperty(page.doc.documentElement, 'scrollWidth', { value: 600 })
+    Object.defineProperty(page.doc.documentElement, 'clientWidth', { value: 400 })
+    Object.defineProperty(page.doc.documentElement, 'clientHeight', { value: 135 })
+    page.win.innerHeight = 150
+    page.receive(message('hello'))
+    expect(heights(page.sent)).toEqual([415])
+  })
+
   it('stops watching on bye, and starts again on the next hello', async () => {
     const page = start()
     page.receive(message('hello'))
     page.receive(message('bye'))
-    expect(page.open).toEqual(['message'])
+    expect(page.open()).toEqual(['message'])
     page.state.height = 900
     page.doc.body.append(page.doc.createElement('br'))
     await page.frame()
@@ -232,17 +260,26 @@ describe('the child script', () => {
   it('leaves no listener or observer after teardown, and tells the parent', () => {
     const page = start()
     page.receive(message('hello'))
-    expect(page.open).toEqual(expect.arrayContaining(['MutationObserver', 'ResizeObserver', 'document load']))
+    // A second hello must not watch the page twice over.
+    const watching = page.open()
+    page.receive(message('hello'))
+    expect(page.open()).toEqual(watching)
+    expect(watching).toEqual(
+      expect.arrayContaining(['MutationObserver', 'ResizeObserver', 'resize', 'document load', 'fonts loadingdone']),
+    )
+    // A change that has asked for an animation frame and set a timer.
+    page.doc.dispatchEvent(new Event('change'))
+    expect(page.open()).toContain('timer')
     child.destroy()
     child.destroy()
-    expect(page.open).toEqual([])
+    expect(page.open()).toEqual([])
     expect(page.sent.filter((each) => each.type === 'bye')).toEqual([{ ...message('bye'), to: HOST }])
   })
 
   it('leaves no listener when torn down while the page is still being parsed', () => {
     const page = start({ readyState: 'loading' })
     child.destroy()
-    expect(page.open).toEqual([])
+    expect(page.open()).toEqual([])
     page.doc.dispatchEvent(new Event('DOMContentLoaded'))
     expect(page.sent).toEqual([])
   })
@@ -278,7 +315,7 @@ describe('the child script tag', () => {
     page.win[NAME].destroy()
     expect(Object.keys(page.win)).toEqual(globals)
     expect(page.doc.documentElement.outerHTML).toBe(markup)
-    expect(page.open).toEqual([])
+    expect(page.open()).toEqual([])
   })
 
   it('does nothing when loaded a second time', async () => {
@@ -291,13 +328,22 @@ describe('the child script tag', () => {
     first.destroy()
   })
 
+  it('warns when part of the list is not an origin', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const page = framedPage()
+    await load(page, `${HOST} example.org`)
+    expect(warn).toHaveBeenCalledOnce()
+    expect(page.sent).toHaveLength(1)
+    page.win[NAME].destroy()
+  })
+
   it('warns, and stays silent, when a framed page names no parent origin', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const page = framedPage()
     await load(page, undefined)
     expect(warn).toHaveBeenCalledOnce()
     expect(page.sent).toEqual([])
-    expect(page.open).toEqual([])
+    expect(page.open()).toEqual([])
   })
 })
 

@@ -89,7 +89,7 @@ export const BUDGET = { small: 50, large: 250 }
  * Whether the child script did what it is required to. Pages sized from the viewport are recorded and not
  * required.
  *
- * @param {{ id: string, framed: boolean, stages: { name: string, height: number, needed: number, changes?: number }[] }[]} runs
+ * @param {{ id: string, framed: boolean, stages: { name: string, height: number, needed: number, messages?: number }[] }[]} runs
  * @param {string[]} viewport The layouts sized from the viewport.
  * @returns {string[]} What failed, empty when nothing did.
  */
@@ -104,8 +104,8 @@ export function childFailures(runs, viewport) {
     if (run.id === 'child/other-parent-origin') {
       if (run.stages.some((stage) => stage.height !== 150)) failures.push(`${run.id}: the frame was resized`)
     } else if (!judgeRun(run).sized) failures.push(`${run.id}: not sized`)
-    if (run.id === 'child/burst' && run.stages.at(-1).changes !== 1) {
-      failures.push(`${run.id}: a burst made ${run.stages.at(-1).changes} changes of height`)
+    if (run.id === 'child/burst' && run.stages.at(-1).messages !== 1) {
+      failures.push(`${run.id}: a burst sent ${run.stages.at(-1).messages} heights`)
     }
   }
   return failures

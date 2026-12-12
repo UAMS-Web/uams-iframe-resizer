@@ -41,7 +41,7 @@ The script adds that one global, uses no `eval` and adds no `script` or `style` 
 | `options.timeout` | Milliseconds a frame may stay unanswered before it reports `no-answer`. Default 10000. |
 | `options.maxHeight` | The tallest content height the frame is given, in CSS pixels. Default 20000. A longer page scrolls inside the frame. |
 | `options.onStateChange` | Called as `(state, previous, frame)` once for each change of state. |
-| `options.sources` | Sizing sources to try in order. The first that accepts the frame is the only one applied. |
+| `options.sources` | Sizing sources to try in order. The first that accepts the frame is the only one applied. The default is `[sameOrigin, childProtocol]`, which the ES module build exports. |
 
 The return value has `state` and `destroy()`. `destroy()` removes every listener and timer and gives the frame its starting height back.
 
@@ -61,7 +61,72 @@ It sets the frame's `height` style and nothing else. It never changes scrolling,
 
 ### Sizing a same-origin frame
 
-The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. The script does not detect this yet ([#19](https://github.com/UAMS-Web/uams-iframe-resizer/issues/19)): such a frame grows to `maxHeight` and shows blank space below the content. Size a framed page from its content, or set a lower `maxHeight`.
+The height is read from the framed page's own elements, as described under [How the height is measured](#how-the-height-is-measured), and is read again when the page changes. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. The script does not detect this yet ([#19](https://github.com/UAMS-Web/uams-iframe-resizer/issues/19)): such a frame grows to `maxHeight` and shows blank space below the content. Size a framed page from its content, or set a lower `maxHeight`.
+
+## The child script
+
+A form on another origin is sized when its page loads `dist/uams-iframe-resizer-child.js`, served from wherever the form serves its scripts:
+
+```html
+<script src="/js/uams-iframe-resizer-child.js" data-parent-origin="https://www.example.org"></script>
+```
+
+| Point | Behavior |
+| --- | --- |
+| `data-parent-origin` | The origins allowed to frame the form, separated by spaces or commas, such as `https://www.example.org https://example.org`. Required. There is no wildcard. |
+| Where it goes | A classic script tag, in the `head` or the `body`, with or without `async` or `defer`. It can load before or after the host's parent script, or be added to the page later by another script. A `type="module"` script does not work, since it cannot read its own tag. |
+| Not framed | The script does nothing. |
+| Another parent | The script sends nothing but a greeting addressed to the allowed origins, which the browser does not deliver to any other, and it ignores every message from any other. |
+| What it adds | One global, `uamsIframeResizeChild`, with `version` and `destroy()`. No elements, attributes or styles. It watches the page only once an allowed parent has asked. |
+| `destroy()` | Removes every listener, observer and the global, and tells the parent to give the frame its starting height back. |
+| Multi-step forms | A step swapped on the same page, and a step that loads a new page, are both followed. The new page needs the script too. |
+
+The form's own content security policy must allow the script (`script-src`). The page that frames it needs nothing beyond the parent script, and the form's `frame-ancestors` must allow that page as usual.
+
+**A page sized from the viewport climbs.** A `height: 100%` wrapper inside a body with a margin, or a resize handler that sets a height from `innerHeight`, gets taller each time the frame does, and the frame grows to the parent's `maxHeight`. The script does not detect this yet ([#19](https://github.com/UAMS-Web/uams-iframe-resizer/issues/19)).
+
+**Cost.** Each batch of changes is measured once, in the next animation frame, or after 100ms where the browser holds animation frames back, as it does for a cross-origin frame off the screen. There is no polling. On a page of 20,000 elements, on one Windows machine, a change's height reached the parent in under 200ms; see the [harness results](tests/harness/RESULTS.md). A form on the same site as its host, such as two subdomains of one domain, shares the host's browser process, and on that large page the frame took about 220 to 350ms, from run to run, to be redrawn at the new height.
+
+**At the first load** a host can see the state go from `answered` back to `pending` and to `answered` again, when the script answers before the frame has finished loading. A host that shows its fallback link only for `no-answer` is not affected.
+
+## How the height is measured
+
+The child script and the same-origin source measure the same way. The browser's page-level values are not used, because each one is wrong for some layout:
+
+| Value | Where it goes wrong |
+| --- | --- |
+| `documentElement.scrollHeight` | Never less than the frame's height, so a page that shrinks keeps a tall frame. |
+| `body.scrollHeight`, `body.offsetHeight` | Miss absolutely positioned content, collapsing margins and CSS `zoom`, and follow the frame at `height: 100%`. `offsetHeight` also misses floats. |
+| `documentElement` bounding rectangle | Misses absolutely positioned content and follows the frame at `height: 100%`. |
+
+Readings that disagree do not say which of them is right, so the script does not choose among them. It walks the content and takes the lowest edge reached by any element or line of text, with its bottom margin, then adds the padding, border and margin below `body` and the root. This walk is the fallback from the page-level values, used for every layout. Along the way:
+
+| Layout | Handling |
+| --- | --- |
+| Floated and absolutely positioned elements | Counted by their own boxes. |
+| `position: fixed` | Left out: its place follows the frame. |
+| `position: sticky; bottom: 0` | Placed after the content before it, where it would be in a frame tall enough to hold everything. |
+| Margins that collapse through a wrapper | The child's margin is counted where the browser lays it. |
+| `display: contents` | Its children are counted as its parent's. |
+| Scrolling or clipping boxes, closed `details`, `content-visibility: hidden` | Only what is shown is counted. |
+| Content wider than the frame | The height of the horizontal scrollbar is added, where the browser's scrollbars take room. |
+| Late images and fonts, transitions, animations, style and class changes, focus moving | Measured again when they happen. |
+
+Not handled: a pseudo-element of `body` or `html`, and a sticky footer in a grid, a flex row, a `column-reverse` or reordered column, or at a `bottom` other than 0.
+
+Two limits come from measuring without adding styles to the page. Where scrollbars take room, a frame still too short has one, so wrapped text is first measured narrower than it will be: the frame grows a little past the content and then settles, and an image or box as wide as the frame can leave an unused vertical scrollbar. And on a page with `html, body { height: 100% }`, growth that changes no node or attribute, such as a `:hover` rule or content inside a shadow root, is seen only when something else changes.
+
+## Protocol
+
+Each message is an object sent with `postMessage`, carrying `ns: "uams-iframe-resizer"`, the version `v: 1` and a `type`. A message with another `ns` or `v` is ignored. Each side sends to the other's exact origin, never `*`, and accepts a message only from the expected origin and window.
+
+| `type` | From | Meaning |
+| --- | --- | --- |
+| `hello` | child | The child has started. The parent replies with `hello`. |
+| `hello` | parent | Send the height, and again after each change. Sent when the parent starts on a frame, after each load of it, and in reply to the child. The child always answers with a `height`, unless the page has nothing to measure. |
+| `height` | child | `height` is the content height in CSS pixels, a positive number. Sent when it changes. |
+| `bye` | parent | Stop watching until the next `hello`. Sent on teardown and before a new `hello`. |
+| `bye` | child | The child was removed. The parent gives the frame its starting height back. |
 
 ## Pinning a version
 

@@ -1,13 +1,13 @@
 # Harness
 
-A parent page and a form page served from two origins (two ports on `127.0.0.1`), run in the Chrome or Edge on this machine. No vendor script is used.
+A parent page and a form page served from two origins (two ports on `127.0.0.1`), and for the child script also from a second site (`localhost`), run in the Chrome or Edge on this machine. No vendor script is used.
 
 ```bash
 npm run build
 npm run harness
 ```
 
-The command rewrites [`RESULTS.md`](RESULTS.md) and exits non-zero when its controls do not hold: a form that refuses framing must fail the "frame sized" check, and one that allows it must pass. `BROWSER_PATH` picks a browser and `npm run harness -- --headed` shows it. It has been run headless on Windows only, and CI does not run it; `npm test` covers its pass and fail decisions.
+The command rewrites [`RESULTS.md`](RESULTS.md) and exits non-zero when its controls do not hold (a form that refuses framing must fail the "frame sized" check, and one that allows it must pass), or when the child script misses a height it is required to report or its budget. `BROWSER_PATH` picks a browser and `npm run harness -- --headed` shows it. It has been run headless on Windows only, and CI does not run it; `npm test` covers its pass and fail decisions.
 
 Each switch is crossed with the switches it can interact with, not with every other one:
 
@@ -16,12 +16,12 @@ Each switch is crossed with the switches it can interact with, not with every ot
 | Framing | allowed, `frame-ancestors` naming the parent, `X-Frame-Options`, `frame-ancestors 'self'` | fixed height, `frame-sizing`, the resizer |
 | Meta tag | none, no `content`, `allow-origins=*`, the parent's origin, another origin | same and cross origin, with and without `requestResize()`, growing and shrinking |
 | Explicit height | attribute, CSS, script | `frame-sizing` |
-| Layout | the fixtures in `fixtures.mjs` | `frame-sizing` cross origin, the resizer same origin |
-| Multi-step | steps swapped on one page, steps that reload | both ways of sizing |
-| Page size | 8 elements, about 20,000 | both ways of sizing |
+| Layout | the fixtures in `fixtures.mjs` | `frame-sizing` cross origin, the resizer same origin, the child script with growth and shrinking |
+| Multi-step | steps swapped on one page, steps that reload | the resizer same origin, native, the child script |
+| Page size | 8 elements, about 20,000 | the resizer same origin, native, the child script on the parent's site and on another |
 | Message source | a height that is too small, or too large | `frame-sizing` |
 
-The resizer has no child script yet (#14), so a cross-origin frame has nothing to report its height, and the `framing/*/core` runs stay at 150px.
+The `framing/*/core` runs frame a form without the child script from another origin, so they stay at 150px. The `child` runs add it: loading before and after the parent script, with a parent it was not given, with a change of style alone, with a burst of changes, off the screen and from another site. Pages sized from the viewport are recorded and not required.
 
 ## Answers
 
@@ -35,16 +35,18 @@ Measured in Google Chrome 158, headless, on Windows 11, on the date in `RESULTS.
 
 **Does a form that grows after load follow without `requestResize()`?** No. A page grown by 300px stayed at its first height, and a page that appended rows on a timer was held at 100px of 700px. With `requestResize()` the frame followed, with one change of height at each stage.
 
-**How long does a change take to reach the frame, and what does it cost?** See the cost table. On the large page the resizer's measurement, including the layout it forces, took about 60ms. A change was rendered at the frame's new height after about 120 to 150ms with the resizer and about 70 to 100ms with native sizing, and on the small page both took under 15ms. These are same-origin frames, and the figures moved by up to about 30ms between runs. The cost a child script adds to the form's page is not measured, because there is no child script.
+**How long does a change take to reach the frame, and what does it cost?** See the cost table. On the large page the resizer's measurement, including the layout it forces, took about 60ms. A change was rendered at the frame's new height after about 120 to 150ms with the resizer and about 70 to 100ms with native sizing, and on the small page both took under 15ms. These are same-origin frames, and the figures moved by up to about 30ms between runs.
 
-The budget for #14, set from these figures on this machine: one measurement within 100ms, and a change rendered at the parent within 250ms on the large page and 50ms on the small one.
+The budget for the child script, set from these figures on this machine before it was written: one measurement within 100ms, and a change at the parent within 250ms on the large page and 50ms on the small one.
+
+**Does the child script meet it?** A change's height reaches the parent within the budget on both pages, and from another site the frame is also redrawn within it. A form on the parent's own site shares its process, and on the large page the frame was redrawn after about 220 to 350ms from run to run: after the parent sizes the frame the child lays out and measures again, holding back the parent's rendering. That figure is recorded and not enforced. One measurement is the same content walk as the resizer's, and was 60 to 100ms on the large page from run to run.
 
 **Which layouts defeat which simple height readings?** See the readings table, where "wrong" means a reading that was off in a 150px or a 2000px frame.
 
 - `documentElement.scrollHeight` is never less than the frame's height, so it was wrong for every fixture.
 - `body.scrollHeight` and `body.offsetHeight` missed absolutely positioned content, collapsing margins and CSS `zoom`, and followed the frame at `height: 100%`. `body.offsetHeight` also missed floated content.
 - The `documentElement` rectangle missed absolutely positioned content and followed the frame at `height: 100%`.
-- The resizer's content walk was wrong for pages sized from the viewport. It places a stuck `position: sticky; bottom: 0` element after the content before it, in a block or flex column parent. Grid, flex rows, `column-reverse`, `order` on the footer and other `bottom` values are not handled, and loose text before the footer can leave it short by some of its line height. A margin below the last child of a wrapper before the footer is counted only where the browser tells a set height from an automatic one, which Firefox does not.
+- The resizer's content walk was wrong for pages sized from the viewport, and reads the `wide` page 12px short, which is the horizontal scrollbar that is added to it when a frame is sized. It places a stuck `position: sticky; bottom: 0` element after the content before it, in a block or flex column parent. Grid, flex rows, `column-reverse`, `order` on the footer and other `bottom` values are not handled, and loose text before the footer can leave it short by some of its line height. A margin below the last child of a wrapper before the footer is counted only where the browser tells a set height from an automatic one, which Firefox does not.
 
 Browser zoom is not measured; the zoom fixture uses CSS `zoom`.
 

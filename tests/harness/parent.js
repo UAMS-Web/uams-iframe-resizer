@@ -138,12 +138,19 @@ async function run(scenario) {
       topBefore = Math.round(frame.getBoundingClientRect().top)
     }
     const since = performance.now()
+    let messages = 0
+    const count = (event) => {
+      if (event.source === frame.contentWindow && event.data?.type === 'height') messages += 1
+    }
+    addEventListener('message', count)
     tell(frame, action.do)
     const after = await settle(recording, since)
+    removeEventListener('message', count)
     result.stages.push({
       name: action.do,
       needed: action.needed,
       ...after,
+      messages,
       topBefore,
       top: topBefore === undefined ? undefined : Math.round(frame.getBoundingClientRect().top),
     })

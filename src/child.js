@@ -6,19 +6,21 @@ import { message, read } from './protocol.js'
 import { followHeight } from './watch.js'
 
 /**
- * @param {string | null | undefined} list Origins separated by spaces.
+ * @param {string | null | undefined} list Origins separated by spaces or commas.
  * @returns {string[]} The http and https origins among them. Anything else, `*` included, is left out.
  */
 export function parseOrigins(list) {
   const origins = []
-  for (const item of (list || '').split(/\s+/)) {
+  for (const item of (list || '').split(/[\s,]+/)) {
     let url
     try {
       url = new URL(item)
     } catch {
       continue
     }
-    if (url.protocol === 'https:' || url.protocol === 'http:') origins.push(url.origin)
+    // A URL accepts marks such as `,` `;` and `*` in a host name, which no real origin has.
+    const named = /^([a-z0-9._-]+|\[[0-9a-f:.]+\])$/.test(url.hostname)
+    if (named && (url.protocol === 'https:' || url.protocol === 'http:')) origins.push(url.origin)
   }
   return origins
 }

@@ -53,7 +53,7 @@ export function watchSize(doc, scheduler, changed) {
   })
 
   // `load` does not bubble, so late images and frames are caught in the capture phase.
-  const events = ['load', 'transitionend', 'animationend', 'change', 'toggle']
+  const events = ['load', 'transitionend', 'animationend', 'change', 'toggle', 'focusin', 'focusout']
   for (const type of events) doc.addEventListener(type, schedule, true)
   win.addEventListener('resize', schedule)
   doc.fonts?.addEventListener?.('loadingdone', schedule)
@@ -70,6 +70,20 @@ export function watchSize(doc, scheduler, changed) {
 }
 
 /**
+ * The height a horizontal scrollbar takes from the frame, which the content then does not have. It is nothing
+ * for a page no wider than the frame, or where scrollbars lie over the content.
+ *
+ * @param {Document} doc
+ */
+function scrollbarHeight(doc) {
+  const win = doc.defaultView
+  const root = doc.documentElement
+  // In quirks mode the root's client height is its own and not the viewport's.
+  if (!win || doc.compatMode === 'BackCompat' || !(root.scrollWidth > root.clientWidth)) return 0
+  return Math.max(0, win.innerHeight - root.clientHeight)
+}
+
+/**
  * Reports a page's content height now and after each change.
  *
  * A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller
@@ -82,7 +96,11 @@ export function watchSize(doc, scheduler, changed) {
  * @returns {() => void} Stops following.
  */
 export function followHeight(doc, scheduler, report) {
-  const measure = () => report(measureHeight(doc))
+  function measure() {
+    const height = measureHeight(doc)
+    // Zero means nothing to measure, and stays zero.
+    report(height && height + scrollbarHeight(doc))
+  }
   const stop = watchSize(doc, scheduler, measure)
   measure()
   return stop

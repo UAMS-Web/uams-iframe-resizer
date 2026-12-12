@@ -250,7 +250,9 @@ function y(e, t, n) {
 		"transitionend",
 		"animationend",
 		"change",
-		"toggle"
+		"toggle",
+		"focusin",
+		"focusout"
 	];
 	for (let t of f) e.addEventListener(t, l, !0);
 	return r.addEventListener("resize", l), e.fonts?.addEventListener?.("loadingdone", l), function() {
@@ -259,12 +261,20 @@ function y(e, t, n) {
 		r.removeEventListener("resize", l), e.fonts?.removeEventListener?.("loadingdone", l);
 	};
 }
-function b(e, t, n) {
-	let r = () => n(_(e)), i = y(e, t, r);
+function b(e) {
+	let t = e.defaultView, n = e.documentElement;
+	return !t || e.compatMode === "BackCompat" || !(n.scrollWidth > n.clientWidth) ? 0 : Math.max(0, t.innerHeight - n.clientHeight);
+}
+function x(e, t, n) {
+	function r() {
+		let t = _(e);
+		n(t && t + b(e));
+	}
+	let i = y(e, t, r);
 	return r(), i;
 }
 // src/same-origin.js
-var x = {
+var S = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n }) {
 		let r = e.ownerDocument.defaultView;
@@ -275,13 +285,13 @@ var x = {
 		} catch {
 			return null;
 		}
-		return { detach: b(i, r, n) };
+		return { detach: x(i, r, n) };
 	}
-}, S = "0.1.0";
-function C(e, t, r = {}) {
+}, C = "0.1.0";
+function w(e, t, r = {}) {
 	return c(e, t, {
 		...r,
-		sources: r.sources ?? [x, n]
+		sources: r.sources ?? [S, n]
 	});
 }
-export { i as DEFAULT_MAX_HEIGHT, r as DEFAULT_TIMEOUT, n as childProtocol, C as resize, x as sameOrigin, S as version };
+export { i as DEFAULT_MAX_HEIGHT, r as DEFAULT_TIMEOUT, n as childProtocol, w as resize, S as sameOrigin, C as version };

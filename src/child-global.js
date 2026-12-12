@@ -10,9 +10,12 @@ const page = /** @type {Window & Record<string, any>} */ (window)
 // A second copy on one page does nothing.
 if (!Object.prototype.hasOwnProperty.call(page, NAME)) {
   const script = /** @type {HTMLScriptElement | null} */ (document.currentScript)
-  const origins = parseOrigins(script?.getAttribute('data-parent-origin'))
-  if (!origins.length && page.parent !== page) {
-    console.warn('uams-iframe-resizer: the script tag needs data-parent-origin, such as "https://www.example.org"')
+  const given = script?.getAttribute('data-parent-origin')
+  const origins = parseOrigins(given)
+  // Some of what was given may have been left out as not an origin.
+  const listed = (given || '').split(/[\s,]+/).filter(Boolean).length
+  if ((!origins.length || origins.length < listed) && page.parent !== page) {
+    console.warn('uams-iframe-resizer: data-parent-origin must list origins, such as "https://www.example.org"')
   }
   const child = startChild(page, origins)
 

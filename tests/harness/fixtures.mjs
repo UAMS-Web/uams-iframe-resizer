@@ -30,6 +30,13 @@ export const LAYOUTS = {
   },
   'collapsing-margins': { needed: 180, grown: 480, body: block(100, 'margin:40px 0') },
   'late-image': { needed: 500, grown: 800, body: `${block(100)}<img src="/late.svg" style="display:block" alt="">` },
+  // Wider than the frame, so a horizontal scrollbar takes 12px of it.
+  wide: {
+    needed: 312,
+    grown: 612,
+    style: '::-webkit-scrollbar{width:12px;height:12px}',
+    body: block(300, 'width:600px'),
+  },
   // A font that arrives late makes the one line twenty times its size, with no change to the page's nodes.
   'late-font': {
     needed: 400,
@@ -93,7 +100,7 @@ const stepHtml = (step, action) =>
  * origins, and it asks for a native resize after each change when the run says so.
  */
 const driver = (requestResize, mode) => `<script>
-addEventListener('message', (event) => {
+addEventListener('message', async (event) => {
   const act = event.data && event.data.harness
   if (!act) return
   if (act === 'ping') return parent.postMessage({ alive: true }, '*')
@@ -112,7 +119,11 @@ addEventListener('message', (event) => {
     const added = document.createElement('div')
     added.id = 'grown'
     document.body.append(added)
-    for (let i = 0; i < 30; i += 1) added.append(Object.assign(document.createElement('div'), { style: 'height:10px' }))
+    for (let i = 0; i < 30; i += 1) {
+      added.append(Object.assign(document.createElement('div'), { style: 'height:10px' }))
+      // Each change is delivered to an observer on its own, and all of them before the next frame.
+      await null
+    }
   } else if (act === 'html50') {
     const added = document.createElement('div')
     added.style.height = '50px'

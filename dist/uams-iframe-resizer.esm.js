@@ -1,7 +1,7 @@
 /*! uams-iframe-resizer 0.1.0 | MIT License | https://github.com/UAMS-Web/uams-iframe-resizer */
 // src/core.js
-var e = 1e4, t = 0x7fffffff, n = /* @__PURE__ */ new WeakMap();
-function r(e) {
+var e = 1e4, t = 2e4, n = 0x7fffffff, r = /* @__PURE__ */ new WeakMap();
+function i(e) {
 	let t;
 	try {
 		t = new URL(e);
@@ -11,96 +11,98 @@ function r(e) {
 	if (t.protocol !== "https:" && t.protocol !== "http:") throw TypeError(`uams-iframe-resizer: the origin must be http or https, not "${e}"`);
 	return t.origin;
 }
-function i(i, a, o) {
-	let s = i?.ownerDocument?.defaultView;
-	if (!s || i.tagName !== "IFRAME") throw TypeError("uams-iframe-resizer: the first argument must be an iframe element in a page");
-	let c = s, l = r(a), { sources: u, onStateChange: d } = o, f = o.timeout === void 0 ? e : o.timeout;
-	if (!(typeof f == "number" && f > 0 && f <= t)) throw TypeError(`uams-iframe-resizer: timeout must be between 1 and ${t} milliseconds`);
-	n.get(i)?.destroy();
-	let p = i.style.getPropertyValue("height"), m = i.style.getPropertyPriority("height"), h = i.hasAttribute("style"), g = !1, _ = "pending", v = null, y, b = 0, x = !1;
-	function S(e) {
-		if (e === _) return;
-		let t = _;
-		_ = e;
+function a(a, o, s) {
+	let c = a?.ownerDocument?.defaultView;
+	if (!c || a.tagName !== "IFRAME") throw TypeError("uams-iframe-resizer: the first argument must be an iframe element in a page");
+	let l = c, u = i(o), { sources: d, onStateChange: f } = s, p = s.timeout === void 0 ? e : s.timeout;
+	if (!(typeof p == "number" && p > 0 && p <= n)) throw TypeError(`uams-iframe-resizer: timeout must be between 1 and ${n} milliseconds`);
+	let m = s.maxHeight === void 0 ? t : s.maxHeight;
+	if (!(typeof m == "number" && m > 0)) throw TypeError("uams-iframe-resizer: maxHeight must be a positive number of pixels");
+	r.get(a)?.destroy();
+	let h = a.style.getPropertyValue("height"), g = a.style.getPropertyPriority("height"), _ = a.hasAttribute("style"), v = !1, y = "pending", b = null, x, S = 0, C = !1;
+	function w(e) {
+		if (e === y) return;
+		let t = y;
+		y = e;
 		try {
-			d?.(e, t, i);
+			f?.(e, t, a);
 		} catch (e) {
-			c.setTimeout(() => {
+			l.setTimeout(() => {
 				throw e;
 			});
 		}
 	}
-	function C() {
-		g && (g = !1, p ? i.style.setProperty("height", p, m) : (i.style.removeProperty("height"), !h && i.getAttribute("style") === "" && i.removeAttribute("style")));
+	function T() {
+		v && (v = !1, h ? a.style.setProperty("height", h, g) : (a.style.removeProperty("height"), !_ && a.getAttribute("style") === "" && a.removeAttribute("style")));
 	}
-	function w(e) {
-		let t = c.getComputedStyle(i), n = 0;
+	function E(e) {
+		let t = l.getComputedStyle(a), n = 0;
 		if (t.boxSizing === "border-box") for (let e of [
 			"padding-top",
 			"padding-bottom",
 			"border-top-width",
 			"border-bottom-width"
 		]) n += parseFloat(t.getPropertyValue(e)) || 0;
-		let r = `${Math.ceil(e + n)}px`;
-		g = !0, i.style.getPropertyValue("height") !== r && i.style.setProperty("height", r);
+		let r = `${Math.ceil(Math.min(e, m) + n)}px`;
+		v = !0, a.style.getPropertyValue("height") !== r && a.style.setProperty("height", r);
 	}
-	function T() {
-		b += 1, v?.detach(), v = null;
+	function D() {
+		S += 1, b?.detach(), b = null;
 	}
-	function E() {
-		let e = b;
-		for (let t of u) {
+	function O() {
+		let e = S;
+		for (let t of d) {
 			let n = t.attach({
-				frame: i,
-				origin: l,
+				frame: a,
+				origin: u,
 				size(t) {
-					x || e !== b || !Number.isFinite(t) || t <= 0 || (w(t), c.clearTimeout(y), S("answered"));
+					C || e !== S || !Number.isFinite(t) || t <= 0 || (E(t), l.clearTimeout(x), w("answered"));
 				},
 				answer() {
-					x || e !== b || (C(), c.clearTimeout(y), S("answered"));
+					C || e !== S || (T(), l.clearTimeout(x), w("answered"));
 				}
 			});
-			if (x || e !== b) {
+			if (C || e !== S) {
 				n?.detach();
 				return;
 			}
 			if (n) {
-				v = n;
+				b = n;
 				return;
 			}
 		}
 	}
-	function D() {
-		c.clearTimeout(y), y = c.setTimeout(() => {
-			_ === "pending" && (C(), S("no-answer"));
-		}, f);
+	function k() {
+		l.clearTimeout(x), x = l.setTimeout(() => {
+			y === "pending" && (T(), w("no-answer"));
+		}, p);
 	}
-	function O() {
-		T(), _ !== "no-answer" && (D(), S("pending")), x || E();
+	function A() {
+		D(), y !== "no-answer" && (k(), w("pending")), C || O();
 	}
-	function k(e) {
-		e.origin === l && i.contentWindow && e.source === i.contentWindow && v?.message?.(e.data);
+	function j(e) {
+		e.origin === u && a.contentWindow && e.source === a.contentWindow && b?.message?.(e.data);
 	}
-	let A = {
+	let M = {
 		get state() {
-			return _;
+			return y;
 		},
 		destroy() {
-			x || (x = !0, c.clearTimeout(y), c.removeEventListener("message", k), i.removeEventListener("load", O), T(), C(), n.get(i) === A && n.delete(i));
+			C || (C = !0, l.clearTimeout(x), l.removeEventListener("message", j), a.removeEventListener("load", A), D(), T(), r.get(a) === M && r.delete(a));
 		}
 	};
-	return n.set(i, A), c.addEventListener("message", k), i.addEventListener("load", O), D(), E(), A;
+	return r.set(a, M), l.addEventListener("message", j), a.addEventListener("load", A), k(), O(), M;
 }
 // src/measure.js
-function a(e, t, n) {
+function o(e, t, n) {
 	return parseFloat(e.getComputedStyle(t).getPropertyValue(n)) || 0;
 }
-function o(e, t) {
+function s(e, t) {
 	return t.contentVisibility === "hidden" ? [] : e.tagName === "DETAILS" && !e.hasAttribute("open") ? Array.from(e.children).filter((e) => e.tagName === "SUMMARY").slice(0, 1) : e.childNodes;
 }
-function s(e, t) {
+function c(e, t) {
 	let n = -1e400;
-	for (let r of o(t, e.getComputedStyle(t))) {
+	for (let r of s(t, e.getComputedStyle(t))) {
 		if (r.nodeType === 3) {
 			if (!r.textContent || !r.textContent.trim()) continue;
 			let e = t.ownerDocument.createRange();
@@ -113,25 +115,25 @@ function s(e, t) {
 		let i = r, a = e.getComputedStyle(i);
 		if (a.display === "none" || a.position === "fixed") continue;
 		let o = i.getBoundingClientRect();
-		(o.width || o.height) && (n = Math.max(n, o.bottom + (parseFloat(a.marginBottom) || 0))), a.overflowY && a.overflowY !== "visible" || (n = Math.max(n, s(e, i)));
+		(o.width || o.height) && (n = Math.max(n, o.bottom + (parseFloat(a.marginBottom) || 0))), a.overflowY && a.overflowY !== "visible" || (n = Math.max(n, c(e, i)));
 	}
 	return n;
 }
-function c(e) {
+function l(e) {
 	let t = e.defaultView, n = e.documentElement, r = e.body;
 	if (!t || !n || !r) return 0;
-	let i = s(t, r);
+	let i = c(t, r);
 	if (i === -1e400) return 0;
-	let o = 0;
+	let a = 0;
 	for (let e of [r, n]) for (let n of [
 		"padding-bottom",
 		"border-bottom-width",
 		"margin-bottom"
-	]) o += a(t, e, n);
-	return Math.ceil(i + (t.scrollY || 0) + o);
+	]) a += o(t, e, n);
+	return Math.ceil(i + (t.scrollY || 0) + a);
 }
 // src/watch.js
-function l(e, t, n) {
+function u(e, t, n) {
 	let r = e.defaultView, i = !1, a;
 	function o() {
 		i || a !== void 0 || (a = t.requestAnimationFrame(() => {
@@ -161,21 +163,34 @@ function l(e, t, n) {
 		r.removeEventListener("resize", o), e.fonts?.removeEventListener?.("loadingdone", o);
 	};
 }
-function u(e, t, n) {
-	let r = 0, i = 0, a = 0, o = null;
-	function s() {
-		let t = c(e), s = e.documentElement.clientHeight, l = t - s;
-		if (i && s > i && t > r && l > 0 && l >= r - i - 1 ? a += 1 : (t < r || s !== i && t === r) && (a = 0), i = s, o !== null) {
-			if (Math.abs(l - o) <= 1) return;
-			o = null, a = 3;
-		}
-		r = t, a > 3 ? o = l : n(t);
+var d = [
+	"click",
+	"input",
+	"keydown",
+	"pointerdown"
+];
+function f(e, t, n) {
+	let r = 0, i = 0, a = 0, o = 0, s = 1e400;
+	function c() {
+		let t = l(e);
+		if (r && t > r) {
+			let n = t - e.documentElement.clientHeight, c = Date.now();
+			o = n > 0 && Math.abs(n - i) <= 1 && c - a <= 1e3 ? o + 1 : 0, i = n, a = c, o >= 3 && (s = Math.min(s, r));
+		} else t < r && (o = 0);
+		r = Math.min(t, s), n(r);
 	}
-	let u = l(e, t, s);
-	return s(), u;
+	function f() {
+		o = 0, i = 0;
+	}
+	for (let t of d) e.addEventListener(t, f, !0);
+	let p = u(e, t, c);
+	return c(), function() {
+		p();
+		for (let t of d) e.removeEventListener(t, f, !0);
+	};
 }
 // src/same-origin.js
-var d = {
+var p = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n }) {
 		let r = e.ownerDocument.defaultView;
@@ -186,13 +201,13 @@ var d = {
 		} catch {
 			return null;
 		}
-		return { detach: u(i, r, n) };
+		return { detach: f(i, r, n) };
 	}
-}, f = "0.1.0";
-function p(e, t, n = {}) {
-	return i(e, t, {
+}, m = "0.1.0";
+function h(e, t, n = {}) {
+	return a(e, t, {
 		...n,
-		sources: n.sources ?? [d]
+		sources: n.sources ?? [p]
 	});
 }
-export { e as DEFAULT_TIMEOUT, p as resize, d as sameOrigin, f as version };
+export { t as DEFAULT_MAX_HEIGHT, e as DEFAULT_TIMEOUT, h as resize, p as sameOrigin, m as version };

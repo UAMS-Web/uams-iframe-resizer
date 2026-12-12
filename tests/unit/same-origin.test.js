@@ -70,10 +70,10 @@ describe('measureHeight', () => {
 })
 
 describe('followHeight', () => {
-  /** A page whose one element is always 16px taller than the viewport. */
-  function runaway() {
-    const state = { viewport: 150, extra: 16 }
-    const doc = document.implementation.createHTMLDocument('runaway')
+  /** A one-element page in a frame the test resizes, with its frames run by hand. */
+  function followed({ viewport, content }) {
+    const state = { viewport, content }
+    const doc = document.implementation.createHTMLDocument('followed')
     const listeners = {}
     Object.defineProperty(doc, 'defaultView', {
       value: {
@@ -90,99 +90,93 @@ describe('followHeight', () => {
         removeEventListener() {},
       },
     })
+    Object.defineProperty(doc, 'addEventListener', { value: (type, fn) => (listeners[type] = fn) })
+    Object.defineProperty(doc, 'removeEventListener', { value: (type) => delete listeners[type] })
     Object.defineProperty(doc.documentElement, 'clientHeight', { get: () => state.viewport })
     doc.body.innerHTML = '<div>a</div>'
-    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: state.viewport + state.extra, height: 1, width: 1 })
-    return { doc, state, listeners }
+    doc.body.firstElementChild.getBoundingClientRect = () => ({
+      bottom: typeof state.content === 'function' ? state.content(state.viewport) : state.content,
+      height: 1,
+      width: 1,
+    })
+    const frames = []
+    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
+    const heights = []
+    const stop = followHeight(doc, scheduler, (height) => heights.push(height))
+    /** The frame takes the last height; the page is told of the resize, then of a change. */
+    function turn(trigger = 'mutation') {
+      state.viewport = heights.at(-1)
+      listeners.resize?.()
+      while (frames.length) frames.shift()()
+      state.viewport = heights.at(-1)
+      listeners[trigger]?.()
+      while (frames.length) frames.shift()()
+    }
+    return { state, listeners, heights, turn, stop }
   }
 
-  it('stops growth that only the frame being resized causes, and resumes when the content changes', () => {
-    const { doc, state, listeners } = runaway()
-    const heights = []
-    // Frames are run by hand: a real one never runs inside the call that asks for it.
-    const frames = []
-    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
-    const run = () => {
-      while (frames.length) frames.shift()()
+  afterEach(() => vi.useRealTimers())
+
+  it('stops a page that grows as its frame does, and stays stopped as blocks come and go', () => {
+    const page = followed({ viewport: 150, content: (frame) => frame + 16 })
+    for (let i = 0; i < 10; i += 1) page.turn()
+    const ceiling = page.heights.at(-1)
+    expect(ceiling).toBeLessThan(250)
+    for (let i = 0; i < 5; i += 1) {
+      page.state.content = (frame) => frame + 56
+      page.turn()
+      page.state.content = (frame) => frame + 16
+      page.turn()
     }
-    const report = (height) => {
-      heights.push(height)
-      // The frame takes the reported height, and the page hears that its window was resized.
-      if (height !== state.viewport && heights.length < 50) {
-        state.viewport = height
-        listeners.resize?.()
-      }
-    }
-    const stop = followHeight(doc, scheduler, report)
-    listeners.resize?.()
-    run()
-    expect(heights.length).toBeLessThan(8)
-    const stopped = heights.length
-    // A page that rewrites an attribute on every resize, and any later change, must not restart the climb.
-    for (let i = 0; i < 20; i += 1) {
-      listeners.mutation()
-      run()
-    }
-    expect(heights.length).toBe(stopped)
-    // New content in such a page is followed by a step, and the climb stops again.
-    state.extra = 200
-    listeners.mutation()
-    run()
-    expect(heights.length).toBe(stopped + 1)
-    // Content that no longer follows the frame is reported again.
-    state.extra = -40
-    listeners.mutation()
-    run()
-    expect(heights.length).toBeGreaterThan(stopped)
-    stop()
+    expect(page.heights.at(-1)).toBe(ceiling)
+    page.state.content = 90
+    page.turn()
+    expect(page.heights.at(-1)).toBe(90)
+    page.stop()
   })
 
-  it('keeps following a page that grows while its frame stays ahead of it', () => {
-    const { doc, state, listeners } = runaway()
-    state.extra = 0
-    const heights = []
-    const frames = []
-    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
-    let content = 100
-    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: content, height: 1, width: 1 })
-    const run = () => {
-      while (frames.length) frames.shift()()
-    }
-    const stop = followHeight(doc, scheduler, (height) => {
-      heights.push(height)
-      state.viewport = height
-    })
+  it('stops a page that reacts to the resize only later', () => {
+    let wrapper = 150
+    const page = followed({ viewport: 150, content: () => wrapper + 16 })
     for (let i = 0; i < 12; i += 1) {
-      content += 40
-      listeners.mutation()
-      run()
-      // The browser tells the page its window was resized before the next change arrives.
-      listeners.resize?.()
-      run()
+      // The page hears of the resize, measures nothing new, and only then resizes its wrapper.
+      wrapper = page.heights.at(-1)
+      page.turn()
     }
-    expect(heights.at(-1)).toBe(580)
-    stop()
+    expect(page.heights.at(-1)).toBeLessThan(260)
+    page.stop()
   })
 
-  it('ends at most one step short when every frame both resizes and grows the page', () => {
-    const { doc, state, listeners } = runaway()
-    let content = 100
-    doc.body.firstElementChild.getBoundingClientRect = () => ({ bottom: content, height: 1, width: 1 })
-    const frames = []
-    const scheduler = { requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame() {} }
-    const heights = []
-    state.viewport = 100
-    const stop = followHeight(doc, scheduler, (height) => {
-      heights.push(height)
-      state.viewport = height
-    })
-    for (let i = 0; i < 30; i += 1) {
-      content += 10
-      listeners.mutation()
-      while (frames.length) frames.shift()()
-      expect(content - heights.at(-1)).toBeLessThanOrEqual(10)
+  it('keeps following a reader who adds the same block again and again', () => {
+    const page = followed({ viewport: 150, content: 300 })
+    for (let i = 0; i < 8; i += 1) {
+      page.turn()
+      page.listeners.pointerdown()
+      page.state.content += 40
+      page.turn()
     }
-    stop()
+    expect(page.heights.at(-1)).toBe(620)
+    page.stop()
+  })
+
+  it('keeps following like steps that come more than a second apart', () => {
+    vi.useFakeTimers()
+    const page = followed({ viewport: 150, content: 300 })
+    for (let i = 0; i < 8; i += 1) {
+      page.turn()
+      vi.advanceTimersByTime(1500)
+      page.state.content += 40
+      page.turn()
+    }
+    expect(page.heights.at(-1)).toBe(620)
+    page.stop()
+  })
+
+  it('removes the input listeners it added', () => {
+    const page = followed({ viewport: 150, content: 300 })
+    expect(Object.keys(page.listeners)).toEqual(expect.arrayContaining(['click', 'input', 'keydown', 'pointerdown']))
+    page.stop()
+    for (const type of ['click', 'input', 'keydown', 'pointerdown']) expect(page.listeners[type]).toBeUndefined()
   })
 })
 

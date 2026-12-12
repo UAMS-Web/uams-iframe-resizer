@@ -4,7 +4,7 @@
 import { createResizer } from './core.js'
 import { sameOrigin } from './same-origin.js'
 
-export { DEFAULT_TIMEOUT } from './core.js'
+export { DEFAULT_MAX_HEIGHT, DEFAULT_TIMEOUT } from './core.js'
 export { sameOrigin }
 
 export const version = __VERSION__

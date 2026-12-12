@@ -165,6 +165,17 @@ describe('states and the timer', () => {
     expect(() => vi.advanceTimersByTime(1)).toThrow('host bug')
   })
 
+  it.each([[undefined, '20000px'], [800, '800px']])('gives a frame no more than maxHeight %j', (maxHeight, expected) => {
+    const frame = makeFrame()
+    start(frame, { sources: [fakeSource()], maxHeight })
+    post(frame, 1e9)
+    expect(frame.style.height).toBe(expected)
+  })
+
+  it.each([0, -5, NaN, '800'])('refuses %j as a maxHeight', (maxHeight) => {
+    expect(() => resize(makeFrame(), FORMS, { maxHeight })).toThrow(TypeError)
+  })
+
   it('ignores a size from a source it has detached', () => {
     const frame = makeFrame()
     const source = fakeSource()

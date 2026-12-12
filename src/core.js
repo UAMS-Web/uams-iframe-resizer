@@ -40,6 +40,8 @@
  * @typedef {object} ResizeOptions
  * @property {number} [timeout] Milliseconds a frame may stay unanswered before it reports `no-answer`.
  *   Default 10000.
+ * @property {number} [maxHeight] The tallest content height the frame is given, in CSS pixels. Default 20000.
+ *   A page with more scrolls inside the frame.
  * @property {(state: FrameState, previous: FrameState, frame: HTMLIFrameElement) => void} [onStateChange]
  *   Called once for each change of state, which for a same-origin frame can be before `resize` returns.
  * @property {SizingSource[]} [sources] Sources to try, in order. Defaults to the built-in ones.
@@ -52,6 +54,7 @@
  */
 
 export const DEFAULT_TIMEOUT = 10000
+export const DEFAULT_MAX_HEIGHT = 20000
 
 /** The largest delay `setTimeout` holds; a longer one fires at once. */
 const MAX_TIMEOUT = 2147483647
@@ -99,6 +102,11 @@ export function createResizer(frame, origin, options) {
   const timeout = options.timeout === undefined ? DEFAULT_TIMEOUT : options.timeout
   if (!(typeof timeout === 'number' && timeout > 0 && timeout <= MAX_TIMEOUT)) {
     throw new TypeError(`uams-iframe-resizer: timeout must be between 1 and ${MAX_TIMEOUT} milliseconds`)
+  }
+
+  const maxHeight = options.maxHeight === undefined ? DEFAULT_MAX_HEIGHT : options.maxHeight
+  if (!(typeof maxHeight === 'number' && maxHeight > 0)) {
+    throw new TypeError('uams-iframe-resizer: maxHeight must be a positive number of pixels')
   }
 
   handles.get(frame)?.destroy()
@@ -153,7 +161,7 @@ export function createResizer(frame, origin, options) {
         extra += parseFloat(style.getPropertyValue(property)) || 0
       }
     }
-    const value = `${Math.ceil(height + extra)}px`
+    const value = `${Math.ceil(Math.min(height, maxHeight) + extra)}px`
     applied = true
     if (frame.style.getPropertyValue('height') !== value) frame.style.setProperty('height', value)
   }

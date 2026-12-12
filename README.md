@@ -39,6 +39,7 @@ The script adds that one global, uses no `eval` and adds no `script` or `style` 
 | `frame` | The `iframe` element. Calling again for the same frame tears the earlier call down first. |
 | `origin` | The only origin whose messages may size the frame, such as `https://forms.example.org`. A longer address is read as its origin. `*` is refused. |
 | `options.timeout` | Milliseconds a frame may stay unanswered before it reports `no-answer`. Default 10000. |
+| `options.maxHeight` | The tallest content height the frame is given, in CSS pixels. Default 20000. A longer page scrolls inside the frame. |
 | `options.onStateChange` | Called as `(state, previous, frame)` once for each change of state. |
 | `options.sources` | Sizing sources to try in order. The first that accepts the frame is the only one applied. |
 
@@ -60,7 +61,7 @@ It sets the frame's `height` style and nothing else. It never changes scrolling,
 
 ### Sizing a same-origin frame
 
-The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, would grow without end, so the script stops after a few such steps and the frame keeps a scroll bar. Content that grows on every animation frame can end at most one frame's growth short.
+The height is read from the framed page's own elements, and is read again when the page changes. Fixed-position elements and content clipped by a scrolling box are not counted, and neither is a pseudo-element of `body` or `html`. A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. The script recognizes a run of like growth with no input from the reader and then stops growing that page: the frame keeps a scroll bar until the page is replaced. Recognition rests on the pattern of growth and cannot be complete, so `maxHeight` is the bound that always holds.
 
 ## Pinning a version
 

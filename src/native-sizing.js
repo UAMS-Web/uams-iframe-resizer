@@ -9,6 +9,7 @@
  */
 import { childProtocol } from './child-protocol.js'
 import { boxExtra } from './core.js'
+import { holdScrolls } from './scroll.js'
 
 /**
  * When to try again, in milliseconds after attaching: a frame still loading, one whose height has not yet
@@ -81,19 +82,6 @@ export const nativeSizing = {
       return frame.clientHeight - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0)
     }
 
-    /** The scroll position of everything around the frame. */
-    function scrolls() {
-      /** @type {[Element, number, number][]} */
-      const found = []
-      /** @type {Element | null | undefined} */
-      let element = frame
-      while (element) {
-        element = element.parentElement ?? /** @type {ShadowRoot} */ (element.getRootNode()).host
-        if (element) found.push([element, element.scrollTop, element.scrollLeft])
-      }
-      return found
-    }
-
     /**
      * The content height under these styles. The frame's style and the scroll positions are left as they were.
      * A transition or a minimum height of the host's would hide what is being read, and is set aside.
@@ -101,7 +89,7 @@ export const nativeSizing = {
      * @param {Record<string, string>} styles
      */
     function trial(styles) {
-      const scrolled = scrolls()
+      const restoreScrolls = holdScrolls(frame)
       const hadStyle = frame.hasAttribute('style')
       // The whole text, so that shorthands holding custom properties survive.
       const saved = frame.style.cssText
@@ -115,11 +103,7 @@ export const nativeSizing = {
       void frame.clientHeight
       frame.style.cssText = saved
       if (!hadStyle) frame.removeAttribute('style')
-      for (const [element, top, left] of scrolled) {
-        if (element.scrollTop !== top || element.scrollLeft !== left) {
-          element.scrollTo({ top, left, behavior: 'instant' })
-        }
-      }
+      restoreScrolls()
       return height
     }
 

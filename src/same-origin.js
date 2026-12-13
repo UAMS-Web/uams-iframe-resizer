@@ -6,7 +6,7 @@ import { followHeight } from './watch.js'
 /** @type {import('./core.js').SizingSource} */
 export const sameOrigin = {
   name: 'same-origin',
-  attach({ frame, origin, size }) {
+  attach({ frame, origin, size, probe }) {
     const view = /** @type {Window} */ (frame.ownerDocument.defaultView)
     // Compared before the frame is touched: a cross-origin frame's document is never read.
     if (origin !== view.location.origin) return null
@@ -21,6 +21,6 @@ export const sameOrigin = {
       return null
     }
 
-    return { detach: followHeight(doc, view, size) }
+    return { detach: followHeight(doc, view, size, async (to) => probe(to) > 0) }
   },
 }

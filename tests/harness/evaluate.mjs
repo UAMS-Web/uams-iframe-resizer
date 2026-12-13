@@ -111,6 +111,23 @@ export function childFailures(runs, viewport) {
   return failures
 }
 
+/** The runs a page that grows with its frame, or only appears to, must be sized in. */
+export const PROBE_RUNS = ['viewport-wrapper', 'viewport-min-height']
+  .flatMap((layout) => [`layout/${layout}/core`, `layout/${layout}/child`])
+  .concat('grow/viewport-wrapper/resizer', 'grow/viewport-wrapper/child-script', 'grow/viewport-wrapper/other-site')
+
+/**
+ * @param {{ id: string, framed: boolean, stages: { name: string, height: number, needed: number }[] }[]} runs
+ * @returns {string[]} What failed, empty when nothing did.
+ */
+export function probeFailures(runs) {
+  return PROBE_RUNS.flatMap((id) => {
+    const run = runs.find((each) => each.id === id)
+    if (!run) return [`${id}: not run`]
+    return judgeRun(run).sized ? [] : [`${id}: not sized`]
+  })
+}
+
 /**
  * Whether the resizer's native sizing option did what it is required to: every `option/` run is sized, which
  * for a page that did not opt in means the frame kept its starting height.

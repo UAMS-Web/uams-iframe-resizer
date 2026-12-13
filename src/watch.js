@@ -19,9 +19,10 @@ const PROBE_TRIES = 3
  * @param {Document} doc The page to watch.
  * @param {Window} scheduler The window whose animation frames pace the callbacks.
  * @param {() => void} changed
+ * @param {() => void} [edited] Called for a change of the page's nodes or attributes, or a late load.
  * @returns {{ stop: () => void, schedule: () => void }} `schedule` asks for one more callback.
  */
-export function watchSize(doc, scheduler, changed) {
+export function watchSize(doc, scheduler, changed, edited) {
   const win = /** @type {Window & typeof globalThis} */ (doc.defaultView)
   let stopped = false
   /** @type {number | undefined} */
@@ -81,6 +82,7 @@ export function watchSize(doc, scheduler, changed) {
       for (const node of record.removedNodes) if (!node.isConnected) sizes(node, 'unobserve')
       for (const node of record.addedNodes) if (node.isConnected) sizes(node, 'observe')
     }
+    edited?.()
     schedule()
   })
   mutationObserver.observe(doc.documentElement, {
@@ -93,6 +95,8 @@ export function watchSize(doc, scheduler, changed) {
   // `load` does not bubble, so late images and frames are caught in the capture phase.
   const events = ['load', 'transitionend', 'animationend', 'change', 'toggle', 'focusin', 'focusout']
   for (const type of events) doc.addEventListener(type, schedule, true)
+  const loaded = () => edited?.()
+  doc.addEventListener('load', loaded, true)
   win.addEventListener('resize', schedule)
   doc.fonts?.addEventListener?.('loadingdone', schedule)
 
@@ -104,6 +108,7 @@ export function watchSize(doc, scheduler, changed) {
     scheduler.clearTimeout(settling)
     mutationObserver.disconnect()
     for (const type of events) doc.removeEventListener(type, schedule, true)
+    doc.removeEventListener('load', loaded, true)
     win.removeEventListener('resize', schedule)
     doc.fonts?.removeEventListener?.('loadingdone', schedule)
   }
@@ -164,6 +169,8 @@ export function followHeight(doc, scheduler, report, probe) {
   let quiet = Infinity
   /** Whether a probe has shown that the page does not grow with its frame, which holds for the document. */
   let fixed = false
+  /** Whether the page has changed since a probe last measured it. */
+  let edited = false
   const seen = { bottom: 0 }
 
   function read() {
@@ -205,7 +212,8 @@ export function followHeight(doc, scheduler, report, probe) {
       const { probed } = asked
       asked = undefined
       if (over) {
-        if (probed) settled = key
+        // A probed height holds only for the page it was measured on.
+        if (probed && !edited) settled = key
         else check(height)
         return
       }
@@ -229,20 +237,35 @@ export function followHeight(doc, scheduler, report, probe) {
     const frame = view.innerHeight
     let result = height
     let probed = false
+    /** @type {number | undefined} What a page not yet known to follow its frame read in a taller one. */
+    let tallest
     probing = true
     try {
       // A page once seen to follow its frame is measured at the start from then on, which holds for any
       // page, and also works where the frame is held at a height and cannot be made taller.
       if (!follows && (await change('taller')) && view.innerHeight - frame >= PROBE_BY - 1) {
-        follows = read() - height >= PROBE_BY - 2
+        tallest = read()
+        follows = tallest - height >= PROBE_BY - 2
         fixed = !follows
       }
       if (follows) {
         probed = await change('start')
+        edited = false
         result = probed ? read() : 0
       }
     } finally {
-      await change('back')
+      const restored = await change('back')
+      // A page that follows its frame comes down again with it. One that grew for its own reasons, just as the
+      // frame was made taller, does not.
+      if (restored && follows && tallest !== undefined) {
+        const now = read()
+        if (tallest - now < PROBE_BY - 2) {
+          follows = false
+          fixed = true
+          probed = false
+          result = now
+        }
+      }
       probing = false
     }
     if (stopped) return
@@ -266,7 +289,7 @@ export function followHeight(doc, scheduler, report, probe) {
     schedule()
   }
 
-  const { stop, schedule } = watchSize(doc, scheduler, measure)
+  const { stop, schedule } = watchSize(doc, scheduler, measure, () => (edited = true))
   measure()
   return () => {
     stopped = true

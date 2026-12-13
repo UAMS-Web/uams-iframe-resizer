@@ -559,14 +559,14 @@ function R(e, t, n, r) {
 		d ? b(e) : s && a ? l !== u && b(e) : s && c && e >= t - 1 || v(e);
 	}
 	async function b(e) {
-		let t = r, n = i.innerHeight, c = e, l = !1;
+		let t = r, n = i.innerHeight, c = e, g = !1;
 		o = !0;
 		try {
-			!s && await t("taller") && i.innerHeight - n >= 99 && (s = _() - e >= 98, h = !s), s && (l = await t("start"), c = l ? _() : 0);
+			!s && await t("taller") && i.innerHeight - n >= 99 && (s = _() - e >= 98, h = !s), s && (g = await t("start"), c = g ? _() : 0);
 		} finally {
 			await t("back"), o = !1;
 		}
-		a || (s ? (d = l ? 0 : d + 1, (l || d >= F) && (u = `${e}:${n}`, d = 0, p = !1, m = l && Math.abs(c - n) <= 1 ? f ?? 1e400 : 1e400)) : (p = !1, m = f ?? 1e400), c && v(c, l), S());
+		a || (s ? (d = g ? 0 : d + 1, (g || d >= F) && (u = `${e}:${n}`, d = 0, p = !1, m = g && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (p = !1, m = f ?? 1e400), c && v(c, g), S());
 	}
 	let { stop: x, schedule: S } = I(e, t, y);
 	return y(), () => {

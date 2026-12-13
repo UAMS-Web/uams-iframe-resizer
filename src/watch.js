@@ -214,7 +214,8 @@ export function followHeight(doc, scheduler, report, probe) {
         failed = 0
         moved = false
         // Content that only moves about, as in a carousel, is not probed again until it reaches higher.
-        quiet = probed && Math.abs(result - frame) <= 1 ? (before ?? Infinity) : Infinity
+        // The height already asked for changes nothing either, as for a frame held at its tallest.
+        quiet = probed && (result === last || Math.abs(result - frame) <= 1) ? (before ?? Infinity) : Infinity
       }
     } else {
       moved = false

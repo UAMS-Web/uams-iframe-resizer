@@ -7,6 +7,7 @@ function watching(html) {
   const doc = document.implementation.createHTMLDocument()
   doc.body.innerHTML = html
   const observed = new Set()
+  const page = new Set()
   /** @type {(() => void)[]} The page's observer first, then the one over every element. */
   const callbacks = []
   const changed = vi.fn()
@@ -14,7 +15,7 @@ function watching(html) {
     MutationObserver: window.MutationObserver,
     ResizeObserver: class {
       constructor(callback) {
-        this.observed = callbacks.push(callback) === 1 ? new Set() : observed
+        this.observed = callbacks.push(callback) === 1 ? page : observed
       }
       observe(element) {
         this.observed.add(element)
@@ -37,7 +38,7 @@ function watching(html) {
     clearTimeout,
   }
   const watch = watchSize(doc, scheduler, changed)
-  return { doc, observed, changed, watch, resize: (which) => callbacks[which]() }
+  return { doc, observed, page, changed, watch, resize: (which) => callbacks[which]() }
 }
 const turn = () => new Promise((done) => setTimeout(done, 5))
 const everything = (doc) => new Set([doc.documentElement, ...doc.documentElement.getElementsByTagName('*')])
@@ -49,6 +50,11 @@ describe('the elements whose size is watched', () => {
   it('are all of the page', () => {
     page = watching('<div><p><span>x</span></p></div><div id="host"></div>')
     expect(page.observed).toEqual(everything(page.doc))
+  })
+
+  it('include the page itself, whose changes are measured at once', () => {
+    page = watching('<div></div>')
+    expect(page.page).toEqual(new Set([page.doc.documentElement, page.doc.body]))
   })
 
   it('take in what is added later, with what is inside it', async () => {

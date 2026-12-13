@@ -57,7 +57,8 @@ export default defineConfig({
     },
     rollupOptions: {
       output: {
-        banner,
+        // Added after minifying, which drops a comment added before it.
+        postBanner: banner,
         exports: output === OUTPUTS.iife ? 'default' : output === OUTPUTS.es ? 'named' : 'none',
       },
     },

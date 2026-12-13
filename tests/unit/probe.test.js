@@ -1,0 +1,412 @@
+// A page that grows with its frame (UAMS-Web/uams-iframe-resizer#36). The content walk is replaced by a
+// formula of the frame's height, which is what a layout would give; real layouts are measured by the harness.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { startChild } from '../../src/child.js'
+import { childProtocol, resize } from '../../src/index.js'
+import { PROBE_LIMIT } from '../../src/probe.js'
+import { holdScrolls } from '../../src/scroll.js'
+import { message } from '../../src/protocol.js'
+import { followHeight } from '../../src/watch.js'
+
+const layout = vi.hoisted(() => ({ height: () => 0 }))
+vi.mock('../../src/measure.js', () => ({ measureHeight: () => layout.height() }))
+
+const HOST = 'https://www.example.org'
+const FORMS = 'https://forms.example.org'
+const turn = () => new Promise((done) => setTimeout(done, 5))
+
+/** A framed page in a frame that starts 150px tall, sized by whatever it reports. */
+function framed(content, { probing = true, max = 3000, startFails = 0 } = {}) {
+  let failures = startFails
+  const listeners = {}
+  const view = {
+    innerHeight: 150,
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    removeEventListener: (type) => delete listeners[type],
+  }
+  const doc = {
+    defaultView: view,
+    documentElement: { scrollWidth: 0, clientWidth: 0 },
+    body: {},
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const scheduler = {
+    requestAnimationFrame: (callback) => setTimeout(callback, 0),
+    cancelAnimationFrame: clearTimeout,
+    setTimeout: (callback, ms) => setTimeout(callback, ms),
+    clearTimeout,
+  }
+  layout.height = () => content(view.innerHeight)
+
+  const reports = []
+  const probes = []
+  /** @type {number | undefined} */
+  let kept
+  const resizeTo = (height) => {
+    if (view.innerHeight === height) return
+    view.innerHeight = height
+    queueMicrotask(() => listeners.resize?.())
+  }
+  const probe = async (to) => {
+    probes.push(to)
+    // As the parent does: the height to go back to is the one the frame had when the probe began.
+    if (to === 'back') {
+      view.innerHeight = kept ?? view.innerHeight
+      kept = undefined
+      return true
+    }
+    kept ??= view.innerHeight
+    if (to === 'taller') view.innerHeight = kept + 100
+    else if (failures > 0) {
+      failures -= 1
+      return false
+    } else view.innerHeight = 150
+    return true
+  }
+  const stop = followHeight(
+    doc,
+    scheduler,
+    (height) => {
+      if (height === reports.at(-1)) return
+      reports.push(height)
+      // A frame stops growing somewhere, so that a climb ends.
+      setTimeout(() => resizeTo(Math.min(height, max)), 1)
+    },
+    probing ? probe : undefined,
+  )
+  return {
+    view,
+    reports,
+    probes,
+    stop,
+    failNext: (times) => (failures = times),
+    async settle() {
+      for (let i = 0; i < 40; i += 1) await turn()
+    },
+    async change(next) {
+      content = next
+      listeners.resize()
+      await this.settle()
+    },
+  }
+}
+
+const wrapper = (extra = 0) => (frame) => Math.max(frame, 384) + 16 + extra
+
+describe('a page that grows with its frame', () => {
+  let page
+  afterEach(() => page?.stop())
+
+  it('settles at what it needs, and then stays', async () => {
+    page = framed(wrapper())
+    await page.settle()
+    expect(page.view.innerHeight).toBe(400)
+    expect(page.reports).toEqual([400])
+    expect(page.probes).toEqual(['taller', 'start', 'back'])
+  })
+
+  it('climbs without the probe, as it did before', async () => {
+    page = framed(wrapper(), { probing: false })
+    await page.settle()
+    expect(page.view.innerHeight).toBeGreaterThan(500)
+  })
+
+  it('follows content added to it, and content taken away', async () => {
+    page = framed(wrapper())
+    await page.settle()
+    await page.change(wrapper(300))
+    expect(page.view.innerHeight).toBe(700)
+    await page.change(wrapper())
+    expect(page.view.innerHeight).toBe(400)
+  })
+
+  it('comes down again from a frame held at its tallest', async () => {
+    page = framed(wrapper(), { max: 600 })
+    await page.settle()
+    await page.change(wrapper(300))
+    expect(page.view.innerHeight).toBe(600)
+    await page.change(wrapper())
+    expect(page.view.innerHeight).toBe(400)
+  })
+
+  it('gives up on a height it cannot measure, and does not keep trying', async () => {
+    page = framed(wrapper(), { startFails: Infinity })
+    await page.settle()
+    expect(page.probes.filter((to) => to === 'start')).toHaveLength(3)
+    expect(page.view.innerHeight).toBe(400)
+  })
+
+  it('tries again for a height it could not measure once', async () => {
+    page = framed(wrapper())
+    await page.settle()
+    page.failNext(1)
+    await page.change(wrapper(300))
+    expect(page.view.innerHeight).toBe(700)
+  })
+
+  it('tells a page within a probe of its tallest frame', async () => {
+    page = framed(wrapper(), { max: 450 })
+    await page.settle()
+    expect(page.view.innerHeight).toBe(400)
+  })
+
+  it.each([
+    ['a page of its own height', () => 400, () => 460],
+    ['a page at least as tall as its frame', (frame) => Math.max(400, frame), (frame) => Math.max(460, frame)],
+  ])('is never probed: %s', async (_, before, after) => {
+    page = framed(before)
+    await page.settle()
+    await page.change(after)
+    expect(page.view.innerHeight).toBe(460)
+    expect(page.probes).toEqual([])
+  })
+
+  it('does not move the frame of a page that only grew again as it was sized', async () => {
+    let asked = false
+    page = framed((frame) => {
+      if (frame === 400 && !asked) asked = true
+      return asked ? 460 : 400
+    })
+    await page.settle()
+    expect(page.view.innerHeight).toBe(460)
+    expect(page.probes).toEqual(['taller', 'back'])
+  })
+
+  it('leaves a page that follows only in part to converge', async () => {
+    page = framed((frame) => 200 + Math.floor(frame / 2))
+    await page.settle()
+    expect(page.view.innerHeight).toBeGreaterThanOrEqual(398)
+    expect(page.probes).not.toContain('start')
+  })
+})
+
+describe('an older script on one side', () => {
+  let child, handle
+  afterEach(() => {
+    child?.destroy()
+    handle?.destroy()
+    document.body.innerHTML = ''
+    vi.useRealTimers()
+  })
+
+  it('a child whose parent does not say it can probe never asks', async () => {
+    const sent = []
+    const listeners = {}
+    const parent = { postMessage: (data) => sent.push(data) }
+    const view = {
+      innerHeight: 150,
+      scrollY: 0,
+      location: {},
+      parent,
+      MutationObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+      requestAnimationFrame: (callback) => setTimeout(callback, 0),
+      cancelAnimationFrame: clearTimeout,
+      setTimeout: (callback, ms) => setTimeout(callback, ms),
+      clearTimeout,
+      addEventListener: (type, fn) => (listeners[type] = fn),
+      removeEventListener() {},
+    }
+    view.document = {
+      defaultView: view,
+      readyState: 'complete',
+      documentElement: { scrollWidth: 0, clientWidth: 0 },
+      body: {},
+      addEventListener() {},
+      removeEventListener() {},
+    }
+    layout.height = () => wrapper()(view.innerHeight)
+    child = startChild(view, [HOST])
+    listeners.message({ data: message('hello'), origin: HOST, source: parent })
+    view.innerHeight = 400
+    listeners.resize()
+    await turn()
+    expect(sent.filter((each) => each.type === 'height').map((each) => each.height)).toEqual([400, 416])
+    expect(sent.map((each) => each.type)).not.toContain('probe')
+  })
+
+  function crossFrame() {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const sent = []
+    const inner = {
+      postMessage: (data) => sent.push(data),
+      get location() {
+        throw new DOMException('cross-origin', 'SecurityError')
+      },
+    }
+    Object.defineProperty(frame, 'contentWindow', { get: () => inner })
+    Object.defineProperty(frame, 'clientHeight', { get: () => parseFloat(frame.style.height) || 150 })
+    const receive = (data) => {
+      const event = new MessageEvent('message', { data, origin: FORMS })
+      Object.defineProperty(event, 'source', { value: inner })
+      window.dispatchEvent(event)
+    }
+    return { frame, sent, receive }
+  }
+
+  it('a parent changes nothing for a child that never asks', () => {
+    const { frame, receive } = crossFrame()
+    handle = resize(frame, FORMS, { sources: [childProtocol] })
+    receive(message('height', { height: 400 }))
+    expect(frame.getAttribute('style')).toBe('height: 400px;')
+  })
+
+  it('makes the frame taller, then at its start, then as it was', () => {
+    const { frame, sent, receive } = crossFrame()
+    frame.setAttribute('style', 'width: 90%')
+    handle = resize(frame, FORMS, { sources: [childProtocol] })
+    receive(message('height', { height: 400 }))
+    const before = frame.style.cssText
+    receive(message('probe', { to: 'taller' }))
+    expect(frame.style.height).toBe('500px')
+    receive(message('probe', { to: 'start' }))
+    expect(frame.style.height).toBe('')
+    receive(message('probe', { to: 'back' }))
+    expect(frame.style.cssText).toBe(before)
+    expect(sent.filter((each) => each.type === 'probed').map((each) => each.height)).toEqual([500, 150, 400])
+  })
+
+  it('puts the frame back by itself when the child stops asking, and on a new height', () => {
+    vi.useFakeTimers()
+    const { frame, receive } = crossFrame()
+    handle = resize(frame, FORMS, { sources: [childProtocol] })
+    receive(message('height', { height: 400 }))
+    receive(message('probe', { to: 'taller' }))
+    vi.advanceTimersByTime(PROBE_LIMIT)
+    expect(frame.style.height).toBe('400px')
+    receive(message('probe', { to: 'taller' }))
+    receive(message('height', { height: 620 }))
+    expect(frame.style.height).toBe('620px')
+    expect(frame.style.transition).toBe('')
+  })
+
+  it('adds no more height for a child that keeps asking', () => {
+    vi.useFakeTimers()
+    const { frame, receive } = crossFrame()
+    handle = resize(frame, FORMS, { sources: [childProtocol] })
+    receive(message('height', { height: 400 }))
+    for (let i = 0; i < 5; i += 1) {
+      receive(message('probe', { to: 'taller' }))
+      vi.advanceTimersByTime(PROBE_LIMIT / 4)
+      expect(parseFloat(frame.style.height)).toBeLessThanOrEqual(600)
+    }
+    // Asking again adds no time either: the frame was put back once on the way.
+    expect(frame.style.height).toBe('500px')
+    vi.advanceTimersByTime(PROBE_LIMIT)
+    expect(frame.style.height).toBe('400px')
+  })
+
+  it('takes an answer only for what it asked', async () => {
+    const sent = []
+    const listeners = {}
+    const parent = { postMessage: (data) => sent.push(data) }
+    const view = {
+      innerHeight: 150,
+      scrollY: 0,
+      location: {},
+      parent,
+      MutationObserver: class {
+        observe() {}
+        disconnect() {}
+      },
+      requestAnimationFrame: (callback) => setTimeout(callback, 0),
+      cancelAnimationFrame: clearTimeout,
+      setTimeout: (callback, ms) => setTimeout(callback, ms),
+      clearTimeout,
+      addEventListener: (type, fn) => (listeners[type] = fn),
+      removeEventListener() {},
+    }
+    view.document = {
+      defaultView: view,
+      readyState: 'complete',
+      documentElement: { scrollWidth: 0, clientWidth: 0 },
+      body: {},
+      addEventListener() {},
+      removeEventListener() {},
+    }
+    layout.height = () => wrapper()(view.innerHeight)
+    const receive = (data) => listeners.message({ data, origin: HOST, source: parent })
+    child = startChild(view, [HOST])
+    receive(message('hello', { probe: true }))
+    view.innerHeight = 400
+    listeners.resize()
+    await turn()
+    const asked = () => sent.filter((each) => each.type === 'probe').map((each) => each.to)
+    expect(asked()).toEqual(['taller'])
+    // A late answer to an earlier request.
+    receive({ ...message('probed', { height: 400 }), to: 'back' })
+    await turn()
+    expect(asked()).toEqual(['taller'])
+    view.innerHeight = 500
+    receive({ ...message('probed', { height: 500 }), to: 'taller' })
+    await turn()
+    expect(asked()).toEqual(['taller', 'start'])
+  })
+
+  it('makes a frame near maxHeight the whole step taller, for the measurement only', () => {
+    const { frame, receive } = crossFrame()
+    handle = resize(frame, FORMS, { sources: [childProtocol], maxHeight: 450 })
+    receive(message('height', { height: 400 }))
+    receive(message('probe', { to: 'taller' }))
+    expect(frame.style.height).toBe('500px')
+    receive(message('probe', { to: 'back' }))
+    expect(frame.style.height).toBe('400px')
+  })
+
+  it('ignores a probe it does not know', () => {
+    const { frame, sent, receive } = crossFrame()
+    handle = resize(frame, FORMS, { sources: [childProtocol] })
+    receive(message('probe', { to: 'smaller' }))
+    expect(frame.getAttribute('style')).toBe(null)
+    expect(sent.map((each) => each.type)).toEqual(['hello'])
+  })
+})
+
+describe('the scroll positions around a probed frame', () => {
+  /** An element with a scroll position, and one child to hold. */
+  function scroller(top) {
+    const outer = document.createElement('div')
+    const inner = document.createElement('iframe')
+    outer.append(inner)
+    document.body.append(outer)
+    outer.scrollTo = ({ top, left }) => Object.assign(outer, { scrollTop: top, scrollLeft: left })
+    Object.defineProperty(outer, 'scrollTop', { value: top, writable: true })
+    Object.defineProperty(outer, 'scrollLeft', { value: 0, writable: true })
+    return { outer, inner }
+  }
+  afterEach(() => (document.body.innerHTML = ''))
+
+  it('puts back what a shorter frame moved, once there is room again', () => {
+    const { outer, inner } = scroller(700)
+    const held = holdScrolls(inner)
+    held.note()
+    outer.scrollTop = 200
+    // Still too short: putting it back does not take.
+    const scrollTo = outer.scrollTo
+    outer.scrollTo = () => {}
+    held.restore()
+    outer.scrollTo = scrollTo
+    held.note()
+    held.restore()
+    expect(outer.scrollTop).toBe(700)
+  })
+
+  it('keeps where the visitor scrolled during the probe', () => {
+    const { outer, inner } = scroller(0)
+    const held = holdScrolls(inner)
+    held.note()
+    held.restore()
+    outer.scrollTop = 300
+    held.note()
+    held.restore()
+    expect(outer.scrollTop).toBe(300)
+  })
+})

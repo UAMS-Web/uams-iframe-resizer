@@ -6,9 +6,12 @@ import { message, read } from './protocol.js'
 /** @type {import('./core.js').SizingSource} */
 export const childProtocol = {
   name: 'child-protocol',
-  attach({ frame, origin, size, answer }) {
-    /** @param {'hello' | 'bye'} type */
-    function send(type) {
+  attach({ frame, origin, size, answer, probe }) {
+    /**
+     * @param {'hello' | 'bye' | 'probed'} type
+     * @param {{ height?: number | null, to?: import('./probe.js').ProbeTo }} [fields]
+     */
+    function send(type, fields) {
       const target = frame.contentWindow
       if (!target) return
       try {
@@ -18,7 +21,8 @@ export const childProtocol = {
       } catch {
         // A page from another origin refuses the read, and is the one to send to.
       }
-      target.postMessage(message(type), origin)
+      // The parent's greeting says that it can change the frame's height for a measurement.
+      target.postMessage(message(type, type === 'hello' ? { probe: true } : fields), origin)
     }
 
     // A child that started before this is asked for its height. One that starts later says hello itself.
@@ -32,6 +36,12 @@ export const childProtocol = {
         if (!sent) return
         if (sent.type === 'hello') send('hello')
         else if (sent.type === 'height') size(/** @type {number} */ (sent.height))
+        else if (sent.type === 'probe') {
+          if (sent.to === 'taller' || sent.to === 'start' || sent.to === 'back') {
+            // Which change this answers, so that a late answer is not taken for a later one's.
+            send('probed', { to: sent.to, height: probe(sent.to) })
+          }
+        }
         // The child was removed, so the height it last sent will not be kept up to date.
         else if (sent.type === 'bye') answer()
       },

@@ -1,7 +1,11 @@
 import { measureHeight } from './measure.js'
+import { PROBE_BY } from './probe.js'
 
 /** Milliseconds to wait for an animation frame before going ahead without one. */
 const FRAME_WAIT = 100
+
+/** How many times a probe that could not be finished is tried again for the same height. */
+const PROBE_TRIES = 3
 
 /**
  * Calls back when something happens that can change a page's height, at most once per animation frame.
@@ -12,7 +16,7 @@ const FRAME_WAIT = 100
  * @param {Document} doc The page to watch.
  * @param {Window} scheduler The window whose animation frames pace the callbacks.
  * @param {() => void} changed
- * @returns {() => void} Stops watching.
+ * @returns {{ stop: () => void, schedule: () => void }} `schedule` asks for one more callback.
  */
 export function watchSize(doc, scheduler, changed) {
   const win = /** @type {Window & typeof globalThis} */ (doc.defaultView)
@@ -58,7 +62,7 @@ export function watchSize(doc, scheduler, changed) {
   win.addEventListener('resize', schedule)
   doc.fonts?.addEventListener?.('loadingdone', schedule)
 
-  return function stop() {
+  function stop() {
     stopped = true
     cancel()
     resizeObserver?.disconnect()
@@ -67,6 +71,8 @@ export function watchSize(doc, scheduler, changed) {
     win.removeEventListener('resize', schedule)
     doc.fonts?.removeEventListener?.('loadingdone', schedule)
   }
+
+  return { stop, schedule }
 }
 
 /**
@@ -87,21 +93,109 @@ function scrollbarHeight(doc) {
  * Reports a page's content height now and after each change.
  *
  * A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller
- * every time its frame does. That is not detected here (UAMS-Web/uams-iframe-resizer#19); the frame's
- * `maxHeight` is what bounds it.
+ * every time its frame does. It shows as content still taller than the frame once the frame has the height
+ * asked for. The frame is then made taller for a moment, and where the content grows by as much, the page is
+ * measured at the frame's starting height, which does not move with the heights it is given. A page that
+ * answers a resize later, such as from a delayed handler, is not caught; the frame's `maxHeight` bounds it.
  *
  * @param {Document} doc The page to measure.
  * @param {Window} scheduler The window whose animation frames pace the measurements.
  * @param {(height: number) => void} report
+ * @param {(to: import('./probe.js').ProbeTo) => Promise<boolean>} [probe] Changes the frame's height for a
+ *   moment, resolving once this page has it. Without it nothing is probed.
  * @returns {() => void} Stops following.
  */
-export function followHeight(doc, scheduler, report) {
-  function measure() {
+export function followHeight(doc, scheduler, report, probe) {
+  const view = /** @type {Window} */ (doc.defaultView)
+  let stopped = false
+  let probing = false
+  /** Whether the page has been seen to grow with its frame. */
+  let follows = false
+  /** @type {{ height: number, probed: boolean } | undefined} A height asked for that the frame has not had. */
+  let asked
+  /** @type {number | undefined} */
+  let last
+  /** @type {string | undefined} A height and frame height already accounted for. */
+  let settled
+  let failed = 0
+
+  function read() {
     const height = measureHeight(doc)
     // Zero means nothing to measure, and stays zero.
-    report(height && height + scrollbarHeight(doc))
+    return height && height + scrollbarHeight(doc)
   }
-  const stop = watchSize(doc, scheduler, measure)
+
+  /**
+   * @param {number} height
+   * @param {boolean} [probed] Whether the height came from a probe.
+   */
+  function send(height, probed = false) {
+    if (height && height !== last && Math.abs(view.innerHeight - height) > 1) asked = { height, probed }
+    last = height
+    report(height)
+  }
+
+  function measure() {
+    if (probing) return
+    const height = read()
+    if (!probe || !height) return report(height)
+    const frame = view.innerHeight
+    const over = height > frame + 1
+    const key = `${height}:${frame}`
+    if (asked && Math.abs(frame - asked.height) <= 1) {
+      const { probed } = asked
+      asked = undefined
+      if (over) {
+        if (probed) settled = key
+        else check(height)
+        return
+      }
+    } else if (follows && over) {
+      if (key !== settled) check(height)
+      return
+    }
+    send(height)
+  }
+
+  /** @param {number} height The content's, which is more than the frame's. */
+  async function check(height) {
+    const change = /** @type {NonNullable<typeof probe>} */ (probe)
+    const frame = view.innerHeight
+    let result = height
+    let probed = false
+    probing = true
+    try {
+      // A page once seen to follow its frame is measured at the start from then on, which holds for any
+      // page, and also works where the frame is held at a height and cannot be made taller.
+      if (!follows && (await change('taller')) && view.innerHeight - frame >= PROBE_BY - 1) {
+        follows = read() - height >= PROBE_BY - 2
+      }
+      if (follows) {
+        probed = await change('start')
+        result = probed ? read() : 0
+      }
+    } finally {
+      await change('back')
+      probing = false
+    }
+    if (stopped) return
+    // The same height in the same frame is not probed again, unless the probe could not be finished.
+    if (follows) {
+      failed = probed ? 0 : failed + 1
+      if (probed || failed >= PROBE_TRIES) {
+        settled = `${height}:${frame}`
+        failed = 0
+      }
+    }
+    if (result) send(result, probed)
+    // For what changed while the frame was being probed.
+    schedule()
+  }
+
+  const { stop, schedule } = watchSize(doc, scheduler, measure)
   measure()
-  return stop
+  return () => {
+    stopped = true
+    stop()
+  }
 }

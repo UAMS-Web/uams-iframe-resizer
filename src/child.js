@@ -5,6 +5,9 @@
 import { message, read } from './protocol.js'
 import { followHeight } from './watch.js'
 
+/** Milliseconds to wait for the parent to answer a probe. */
+const PROBE_WAIT = 1000
+
 /**
  * @param {string | null | undefined} list Origins separated by spaces or commas.
  * @returns {string[]} The http and https origins among them. Anything else, `*` included, is left out.
@@ -41,12 +44,16 @@ export function startChild(win, origins) {
   let stop = null
   /** @type {number | undefined} */
   let sent
+  /** @type {((height: number, to?: unknown) => void) | null} Waiting for the parent's answer to a probe. */
+  let probed = null
+  /** @type {(() => void) | null} Ends the wait for a probe. */
+  let abandon = null
   let destroyed = false
 
   /**
    * @param {import('./protocol.js').MessageType} type
    * @param {string} origin The browser drops the message unless the parent is from this origin.
-   * @param {{ height?: number }} [fields]
+   * @param {{ height?: number, to?: import('./probe.js').ProbeTo }} [fields]
    */
   const post = (type, origin, fields) => win.parent.postMessage(message(type, fields), origin)
 
@@ -61,6 +68,44 @@ export function startChild(win, origins) {
   function pause() {
     stop?.()
     stop = null
+    abandon?.()
+  }
+
+  /**
+   * Asks the parent to change the frame's height for a measurement, and waits until this page has it.
+   *
+   * @param {import('./probe.js').ProbeTo} to
+   * @returns {Promise<boolean>} False when the page was not given the height in time.
+   */
+  function probe(to) {
+    const origin = parent
+    if (!origin) return Promise.resolve(false)
+    return new Promise((done) => {
+      const limit = win.setTimeout(() => finish(false), PROBE_WAIT)
+      /** @type {number | undefined} */
+      let poll
+      /** @param {boolean} had */
+      function finish(had) {
+        probed = null
+        abandon = null
+        win.clearTimeout(limit)
+        win.clearTimeout(poll)
+        done(had)
+      }
+      abandon = () => finish(false)
+      probed = (height, answered) => {
+        if (answered !== to) return
+        // Answered once.
+        probed = null
+        // The frame's new height can reach this page after the message does.
+        const wait = () => {
+          if (Math.abs(win.innerHeight - height) <= 1) finish(true)
+          else poll = win.setTimeout(wait, 10)
+        }
+        wait()
+      }
+      post('probe', origin, { to })
+    })
   }
 
   /** @param {MessageEvent} event */
@@ -73,9 +118,12 @@ export function startChild(win, origins) {
       parent = event.origin
       // Every hello is answered with a height, changed or not.
       sent = undefined
-      stop = followHeight(doc, win, report)
+      // A parent that does not say it can probe is one that would never answer.
+      stop = followHeight(doc, win, report, received.probe === true ? probe : undefined)
     } else if (received.type === 'bye') {
       pause()
+    } else if (received.type === 'probed') {
+      if (typeof received.height === 'number') probed?.(received.height, received.to)
     }
   }
 

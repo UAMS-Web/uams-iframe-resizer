@@ -2,6 +2,7 @@
  * The parent core: one frame at a time, sized by a sizing source, with its state reported to the host.
  */
 import { bringIntoView, followSteps } from './bring-into-view.js'
+import { createProbe } from './probe.js'
 import { read } from './protocol.js'
 
 /** @typedef {'pending' | 'answered' | 'no-answer'} FrameState */
@@ -17,6 +18,9 @@ import { read } from './protocol.js'
  *   frame answered. Calls made after the source is detached are ignored.
  * @property {() => void} answer Marks the frame answered without setting a height, for a source that leaves
  *   the sizing to the browser. A height set earlier is taken off.
+ * @property {(to: import('./probe.js').ProbeTo) => number | null} probe Changes the frame's height for a moment, for
+ *   a source that measures the framed page, and returns the content height the frame has now, or null once the
+ *   source is detached.
  */
 
 /**
@@ -142,6 +146,8 @@ export function createResizer(frame, origin, options) {
   const hadStyle = frame.hasAttribute('style')
   let applied = false
 
+  const probe = createProbe(frame, { value: startingHeight, priority: startingPriority }, () => boxExtra(frame))
+
   /** @type {FrameState} */
   let state = 'pending'
   /** @type {AttachedSource | null} */
@@ -168,6 +174,7 @@ export function createResizer(frame, origin, options) {
   }
 
   function restoreHeight() {
+    probe.end()
     if (!applied) return
     applied = false
     if (startingHeight) {
@@ -180,6 +187,7 @@ export function createResizer(frame, origin, options) {
 
   /** @param {number} height */
   function applyHeight(height) {
+    probe.end()
     const value = `${Math.ceil(Math.min(height, maxHeight) + boxExtra(frame))}px`
     applied = true
     if (frame.style.getPropertyValue('height') !== value) frame.style.setProperty('height', value)
@@ -187,6 +195,7 @@ export function createResizer(frame, origin, options) {
 
   function detach() {
     cycle += 1
+    probe.end()
     source?.detach()
     source = null
   }
@@ -210,6 +219,9 @@ export function createResizer(frame, origin, options) {
           restoreHeight()
           view.clearTimeout(timer)
           setState('answered')
+        },
+        probe(to) {
+          return destroyed || mine !== cycle ? null : probe.to(to)
         },
       })
       // A source may size the frame while attaching, and the host's callback may destroy the resizer then.

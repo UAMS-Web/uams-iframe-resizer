@@ -261,6 +261,14 @@ function scenarios() {
       ...(fixture.viewport ? {} : { actions: added(fixture) }),
     })
   }
+  // A page that grows with its frame, given content of its own and then relieved of it.
+  for (const [source, rest] of [
+    ['resizer', { origin: 'same', query: { layout: 'viewport-wrapper' } }],
+    ['child-script', { query: { layout: 'viewport-wrapper', child: '1' } }],
+    ['other-site', { origin: 'site', query: { layout: 'viewport-wrapper', child: '1' } }],
+  ]) {
+    add(`grow/viewport-wrapper/${source}`, { sizing: 'core', actions: [{ do: 'grow', needed: 700 }, { do: 'shrink', needed: 400 }], ...rest })
+  }
   const plain = added(LAYOUTS.plain)
   child('child/loads-after-parent', { query: { child: 'late' }, actions: plain })
   child('child/loads-before-parent', { query: {}, parentLate: true, actions: plain })

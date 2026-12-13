@@ -1,5 +1,5 @@
 // Turns what the parent posted into the results document.
-import { BUDGET, budgetFailures, childFailures, controlHolds, judgeRun, optionFailures, readingHolds, revealFailures, TOLERANCE } from './evaluate.mjs'
+import { BUDGET, budgetFailures, childFailures, controlHolds, judgeRun, optionFailures, probeFailures, readingHolds, revealFailures, TOLERANCE } from './evaluate.mjs'
 import { LAYOUTS } from './fixtures.mjs'
 
 const table = (head, rows) =>
@@ -26,6 +26,7 @@ export function report(results, { date, system, headed }) {
     ...budgetFailures(results.cost),
     ...optionFailures(results.runs, results.native),
     ...revealFailures(results.runs),
+    ...probeFailures(results.runs),
   ]
   const ok = held && !failures.length
   const shown = (s) => {

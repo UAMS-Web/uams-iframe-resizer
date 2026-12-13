@@ -381,7 +381,8 @@ describe('the parent source for the child script', () => {
   it('is one of the default sources, and says hello to the given origin', () => {
     const { frame, sent } = crossFrame()
     handle = resize(frame, FORMS)
-    expect(sent).toEqual([{ ...message('hello'), to: FORMS }])
+    // The greeting says this parent can change the frame's height for a measurement.
+    expect(sent).toEqual([{ ...message('hello'), probe: true, to: FORMS }])
   })
 
   it('sends nothing to the empty document before the page arrives', () => {

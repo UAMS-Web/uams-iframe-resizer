@@ -14,7 +14,15 @@
         }
     ],
     "dictionaries": ["project-words"],
-    "overrides": [],
+    // Names and identifiers only the listed files use, so no other file may.
+    "overrides": [
+        // The owner of the setup-php action.
+        { "filename": ".github/workflows/ci.yml", "words": ["shivammathur"] },
+        // A fixture action the harness names, the X-Frame-Options value, and the Windows command.
+        { "filename": "tests/harness/**", "words": ["SAMEORIGIN", "taskkill", "unpad"] },
+        // The ARIA attribute `aria-describedby`.
+        { "filename": "tests/unit/core.test.js", "words": ["describedby"] }
+    ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
     // every other dot-path reachable. Each exclusion below is deliberate.
     // .claude/, .agents/ and .cursor/ hold the files the sync writes: their spelling is checked at

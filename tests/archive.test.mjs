@@ -28,7 +28,7 @@ test('the archive holds every committed file under dist/', () => {
 })
 
 test('the archive holds no source, test or tooling file', () => {
-  const forbidden = /^(src|tests|scripts|docs|\.github|\.claude|\.agents|\.cursor)\/|^(package\.json|package-lock\.json|tsconfig\.json|vite\.config\.js|vitest\.config\.js|AGENTS\.md|CONTRIBUTING\.md|\.gitattributes|\.gitignore)$/
+  const forbidden = /^(src|tests|scripts|docs|\.github|\.claude|\.agents|\.cursor)\/|^(package\.json|package-lock\.json|tsconfig\.json|vite\.config\.js|vitest\.config\.js|cspell\.json|project-words\.txt|AGENTS\.md|CONTRIBUTING\.md|\.gitattributes|\.gitignore)$/
   const leaked = files.filter((name) => forbidden.test(name))
   assert.deepEqual(leaked, [])
 })

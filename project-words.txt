@@ -308,6 +308,7 @@ libphonenumber
 likert
 livewhale
 Livewire
+loadingdone
 lockfiles
 ltrim
 lwcw
@@ -659,6 +660,7 @@ viewports
 virtualkeyboardpolicy
 vite
 Vites
+vitest
 waitpid
 wakeup
 wardteams

@@ -18,9 +18,9 @@ name: CI
 #                      of the source or tests (tests/archive.test.mjs).
 #   unit           the type check of src/ and the vitest suite under tests/unit/.
 #   dist-fresh         the committed dist/ matches a fresh build, so a tag cannot carry stale files.
-# Left out, with the reason: the PHP jobs above, `aggregate-needs` (its script ships in the `code-quality`
-# skill, which the `core` profile does not deliver), and spell-check (no spelling configuration yet, see the
-# sync manifest notes).
+#   spell              `npm run spell`: cspell over the repository, with cspell.json and project-words.txt.
+# Left out, with the reason: the PHP jobs above, and `aggregate-needs` (its script ships in the
+# `code-quality` skill, which the `core` profile does not deliver).
 #
 # The `CI` job is the one name the ruleset requires. It `needs:` every job above and fails unless each
 # succeeded, so a job added here and left out of `needs:` is the mistake to look for in review.
@@ -119,9 +119,22 @@ jobs:
             exit 1
           fi
 
+  spell:
+    name: Spell check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run spell
+
   ci:
     name: CI
-    needs: [synced-files, no-emoji, composer-validate, package-archive, unit, dist-fresh]
+    needs: [synced-files, no-emoji, composer-validate, package-archive, unit, dist-fresh, spell]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -24,9 +24,16 @@ const turn = () => new Promise((done) => setTimeout(done, 5))
 function framed(content, { probing = true, max = 3000, startFails = 0, delay = 1 } = {}) {
   let failures = startFails
   const listeners = {}
+  /** @type {() => void} Tells the watcher that the page's nodes have changed. */
+  let mutate = () => {}
+  /** @type {((to?: string) => void) | undefined} */
+  let hook
   const view = {
     innerHeight: 150,
     MutationObserver: class {
+      constructor(callback) {
+        mutate = () => callback([])
+      }
       observe() {}
       disconnect() {}
     },
@@ -56,11 +63,13 @@ function framed(content, { probing = true, max = 3000, startFails = 0, delay = 1
   let kept
   const resizeTo = (height) => {
     if (view.innerHeight === height) return
+    hook?.()
     view.innerHeight = height
     queueMicrotask(() => listeners.resize?.())
   }
   const probe = async (to) => {
     probes.push(to)
+    hook?.(to)
     // As the parent does: the height to go back to is the one the frame had when the probe began.
     if (to === 'back') {
       view.innerHeight = kept ?? view.innerHeight
@@ -92,6 +101,13 @@ function framed(content, { probing = true, max = 3000, startFails = 0, delay = 1
     probes,
     stop,
     failNext: (times) => (failures = times),
+    /** Runs `fn` at each probe step, with its name, and before the frame takes a height, with none. */
+    during: (fn) => (hook = fn),
+    /** Changes the page's content without any event but a change of its nodes. */
+    edit(next) {
+      content = next
+      mutate()
+    },
     async settle() {
       for (let i = 0; i < 40; i += 1) await turn()
     },
@@ -215,6 +231,48 @@ describe('content that shrinks inside a wrapper as tall as the frame (#40)', () 
     await page.settle()
     await page.change(own())
     expect(page.probes).toEqual([])
+  })
+})
+
+describe('changes that land while a height is being found or is on its way (#42)', () => {
+  let page
+  afterEach(() => page?.stop())
+
+  it('does not take a page that grew as its frame was made taller for one that follows it', async () => {
+    // A page with a height of its own, which gets taller at two unlucky moments.
+    const own = (height) => () => height
+    page = framed(own(300))
+    let first = true
+    page.during((to) => {
+      if (to === undefined && first) page.edit(own(380))
+      if (to === 'taller') {
+        first = false
+        page.edit(own(500))
+      }
+    })
+    await page.settle()
+    expect(page.view.innerHeight).toBe(500)
+    page.during(undefined)
+    const probed = page.probes.length
+    await page.change(own(800))
+    await page.change(own(600))
+    expect(page.view.innerHeight).toBe(600)
+    expect(page.probes.slice(probed)).not.toContain('start')
+  })
+
+  it('probes again when content grew while a probed height was on its way', async () => {
+    page = framed(wrapper(), { delay: 15 })
+    await page.settle()
+    let once = true
+    page.during((to) => {
+      if (to === undefined && once) {
+        once = false
+        page.edit(wrapper(500))
+      }
+    })
+    await page.change(wrapper(300))
+    await page.settle()
+    expect(page.view.innerHeight).toBe(900)
   })
 })
 

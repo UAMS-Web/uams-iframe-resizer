@@ -485,44 +485,44 @@ function N(e, t = { bottom: -1e400 }) {
 }
 // src/watch.js
 var P = 100, F = 100, I = 3;
-function L(e, t, n) {
-	let r = e.defaultView, i = !1, a, o, s;
-	function c() {
-		a !== void 0 && (t.cancelAnimationFrame(a), t.clearTimeout(o), a = void 0);
-	}
+function L(e, t, n, r) {
+	let i = e.defaultView, a = !1, o, s, c;
 	function l() {
-		c(), i || n();
+		o !== void 0 && (t.cancelAnimationFrame(o), t.clearTimeout(s), o = void 0);
 	}
 	function u() {
-		i || a !== void 0 || (a = t.requestAnimationFrame(l), o = t.setTimeout(l, P));
+		l(), a || n();
 	}
-	let d = r.ResizeObserver ? new r.ResizeObserver(u) : null;
-	e.documentElement && d?.observe(e.documentElement), e.body && d?.observe(e.body);
-	function f() {
-		t.clearTimeout(s), s = t.setTimeout(u, F);
+	function d() {
+		a || o !== void 0 || (o = t.requestAnimationFrame(u), s = t.setTimeout(u, P));
 	}
-	let p = r.ResizeObserver ? new r.ResizeObserver(f) : null;
-	function m(e, t) {
-		if (!p || e.nodeType !== 1) return;
+	let f = i.ResizeObserver ? new i.ResizeObserver(d) : null;
+	e.documentElement && f?.observe(e.documentElement), e.body && f?.observe(e.body);
+	function p() {
+		t.clearTimeout(c), c = t.setTimeout(d, F);
+	}
+	let m = i.ResizeObserver ? new i.ResizeObserver(p) : null;
+	function h(e, t) {
+		if (!m || e.nodeType !== 1) return;
 		let n = e;
-		p[t](n);
-		for (let e of n.getElementsByTagName("*")) p[t](e);
+		m[t](n);
+		for (let e of n.getElementsByTagName("*")) m[t](e);
 	}
-	e.documentElement && m(e.documentElement, "observe");
-	let h = new r.MutationObserver((e) => {
+	e.documentElement && h(e.documentElement, "observe");
+	let g = new i.MutationObserver((e) => {
 		for (let t of e) {
-			for (let e of t.removedNodes) e.isConnected || m(e, "unobserve");
-			for (let e of t.addedNodes) e.isConnected && m(e, "observe");
+			for (let e of t.removedNodes) e.isConnected || h(e, "unobserve");
+			for (let e of t.addedNodes) e.isConnected && h(e, "observe");
 		}
-		u();
+		r?.(), d();
 	});
-	h.observe(e.documentElement, {
+	g.observe(e.documentElement, {
 		attributes: !0,
 		characterData: !0,
 		childList: !0,
 		subtree: !0
 	});
-	let g = [
+	let _ = [
 		"load",
 		"transitionend",
 		"animationend",
@@ -531,16 +531,17 @@ function L(e, t, n) {
 		"focusin",
 		"focusout"
 	];
-	for (let t of g) e.addEventListener(t, u, !0);
-	r.addEventListener("resize", u), e.fonts?.addEventListener?.("loadingdone", u);
-	function _() {
-		i = !0, c(), d?.disconnect(), p?.disconnect(), t.clearTimeout(s), h.disconnect();
-		for (let t of g) e.removeEventListener(t, u, !0);
-		r.removeEventListener("resize", u), e.fonts?.removeEventListener?.("loadingdone", u);
+	for (let t of _) e.addEventListener(t, d, !0);
+	let v = () => r?.();
+	e.addEventListener("load", v, !0), i.addEventListener("resize", d), e.fonts?.addEventListener?.("loadingdone", d);
+	function y() {
+		a = !0, l(), f?.disconnect(), m?.disconnect(), t.clearTimeout(c), g.disconnect();
+		for (let t of _) e.removeEventListener(t, d, !0);
+		e.removeEventListener("load", v, !0), i.removeEventListener("resize", d), e.fonts?.removeEventListener?.("loadingdone", d);
 	}
 	return {
-		stop: _,
-		schedule: u
+		stop: y,
+		schedule: d
 	};
 }
 function R(e) {
@@ -548,46 +549,50 @@ function R(e) {
 	return !t || e.compatMode === "BackCompat" || !(n.scrollWidth > n.clientWidth) ? 0 : Math.max(0, t.innerHeight - n.clientHeight);
 }
 function z(e, t, n, r) {
-	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0, f, p = 0, m = !1, h = 1e400, g = !1, _ = { bottom: 0 };
-	function v() {
-		let t = N(e, _);
+	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0, f, p = 0, m = !1, h = 1e400, g = !1, _ = !1, v = { bottom: 0 };
+	function y() {
+		let t = N(e, v);
 		return t && t + R(e);
 	}
-	function y(e, t = !1) {
+	function b(e, t = !1) {
 		e && e !== l && Math.abs(i.innerHeight - e) > 1 && (c = {
 			height: e,
 			probed: t
 		}), l = e, n(e);
 	}
-	function b() {
+	function x() {
 		if (o) return;
-		let e = v();
+		let e = y();
 		if (!r || !e) return n(e);
 		let t = i.innerHeight, a = e > t + 1, l = `${e}:${t}`;
-		f !== void 0 && t >= p - 1 && _.bottom < f - 1 && (m = !0), f = _.bottom, p = t, (e < t - 1 || !s && e > t + 1) && (m = !1, h = 1e400);
-		let d = m && (s || !g) && _.bottom < h - 1;
+		f !== void 0 && t >= p - 1 && v.bottom < f - 1 && (m = !0), f = v.bottom, p = t, (e < t - 1 || !s && e > t + 1) && (m = !1, h = 1e400);
+		let d = m && (s || !g) && v.bottom < h - 1;
 		if (c && Math.abs(t - c.height) <= 1) {
 			let { probed: t } = c;
 			if (c = void 0, a) {
-				t ? u = l : x(e);
+				t && !_ ? u = l : S(e);
 				return;
 			}
 		}
-		d ? x(e) : s && a ? l !== u && x(e) : s && c && e >= t - 1 || y(e);
+		d ? S(e) : s && a ? l !== u && S(e) : s && c && e >= t - 1 || b(e);
 	}
-	async function x(e) {
-		let t = r, n = i.innerHeight, c = e, p = !1;
+	async function S(e) {
+		let t = r, n = i.innerHeight, c = e, p = !1, v;
 		o = !0;
 		try {
-			!s && await t("taller") && i.innerHeight - n >= 99 && (s = v() - e >= 98, g = !s), s && (p = await t("start"), c = p ? v() : 0);
+			!s && await t("taller") && i.innerHeight - n >= 99 && (v = y(), s = v - e >= 98, g = !s), s && (p = await t("start"), _ = !1, c = p ? y() : 0);
 		} finally {
-			await t("back"), o = !1;
+			if (await t("back") && s && v !== void 0) {
+				let e = y();
+				v - e < 98 && (s = !1, g = !0, p = !1, c = e);
+			}
+			o = !1;
 		}
-		a || (s ? (d = p ? 0 : d + 1, (p || d >= I) && (u = `${e}:${n}`, d = 0, m = !1, h = p && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (m = !1, h = f ?? 1e400), c && y(c, p), C());
+		a || (s ? (d = p ? 0 : d + 1, (p || d >= I) && (u = `${e}:${n}`, d = 0, m = !1, h = p && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (m = !1, h = f ?? 1e400), c && b(c, p), w());
 	}
-	let { stop: S, schedule: C } = L(e, t, b);
-	return b(), () => {
-		a = !0, S();
+	let { stop: C, schedule: w } = L(e, t, x, () => _ = !0);
+	return x(), () => {
+		a = !0, C();
 	};
 }
 // src/same-origin.js

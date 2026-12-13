@@ -98,7 +98,7 @@ Inside a full-height wrapper, content that shrinks leaves the page's height as i
 
 | Point | Behavior |
 | --- | --- |
-| Ordinary pages | Never probed where the content fits the frame it asked for. Real growth that lands just as the frame is resized is probed once. |
+| Ordinary pages | Never probed where the content fits the frame it asked for. Real growth that lands just as the frame is resized is probed once. A page is taken to follow its frame only if it comes down again when the frame is put back. |
 | What a visitor sees | On the same origin, nothing: the frame is changed and put back before anything is painted. From another origin the frame's height can change on screen for a moment, for a page that is probed. From another site, a page that follows its frame was measured to drop to the starting height and back at each change of its content. |
 | A starting height taller than the page needs | Such a page keeps about that height, since it fills what it is given. Give the frame a starting height no taller than the form. |
 | A page sized only from the viewport, such as a full-height map | Settles near the starting height. |

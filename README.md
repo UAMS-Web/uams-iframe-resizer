@@ -104,7 +104,7 @@ Inside a full-height wrapper, content that shrinks leaves the page's height as i
 | A page sized only from the viewport, such as a full-height map | Settles near the starting height. |
 | A part sized from the viewport beside other content, such as a full-height banner above a form | The frame is given the starting height plus the other content. The banner then fills that frame, and what is below it scrolls inside. |
 | Not caught | A page that answers a resize later, such as a `resize` handler on a timer that sets a height from `innerHeight`. It climbs to `maxHeight`. Size such a page from its content, or set a lower `maxHeight`. |
-| Content removed from inside a full-height wrapper | Followed where the lowest text or empty box moves up. Not where something as tall as the frame stays at the bottom, such as an empty full-height background. A page that does not follow its frame is probed once at most for content moving up, and keeps its height. A page that does follow it is probed again only when content reaches higher than any that changed nothing. |
+| Content removed from inside a full-height wrapper | Followed where the lowest text or empty box moves up. Not where something as tall as the frame stays at the bottom, such as an empty full-height background, or where the content shrinks while the frame itself is getting shorter, as during a CSS transition on the frame's height. A page that does not follow its frame is probed once at most for content moving up, and keeps its height. A page that does follow it is probed again only when content reaches higher than any that changed nothing. |
 | An older script on one side | A child script or parent script from 0.4.0 or earlier probes nothing and behaves as before. |
 
 ## Bringing a frame into view

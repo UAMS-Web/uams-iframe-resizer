@@ -52,7 +52,7 @@ function formUrl(origin, query) {
  * `native+css`, `native+script` (an explicit height as well), `native+core` (both), `option` (the resizer
  * with its native sizing option, over a starting height of 250px), or `fixed`.
  */
-async function frameForm({ sizing, origin, query, parentLate, offscreen, bringIntoView, busy }) {
+async function frameForm({ sizing, origin, query, parentLate, offscreen, bringIntoView }) {
   stage.textContent = ''
   const frame = document.createElement('iframe')
   frame.title = 'form'
@@ -98,8 +98,6 @@ async function frameForm({ sizing, origin, query, parentLate, offscreen, bringIn
       ...(query.post ? { sources: [message] } : {}),
     })
   }
-  // A parent kept busy by its own script while the form loads.
-  for (const until = performance.now() + (busy || 0); performance.now() < until; );
   await load
   if (sizing === 'native+script') frame.style.height = '250px'
   return { frame, handle, states, started, recording }
@@ -153,7 +151,7 @@ async function run(scenario) {
   if (scenario.page) return hostPage(scenario)
   const origin = origins()[scenario.origin]
   const { frame, handle, states, started, recording } = await frameForm({ ...scenario, origin })
-  const first = await settle(recording, started, scenario.quiet ? { quiet: scenario.quiet } : {})
+  const first = await settle(recording, started)
   const framed = await isFramed(frame, origin)
   const result = {
     ...scenario,

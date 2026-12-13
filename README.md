@@ -190,21 +190,36 @@ uamsIframeResize(frame, 'https://forms.example.org', { nativeSizing: true })
 
 ### When a frame stays unsized
 
-**Native sizing is not reliable on every load.** Chrome can lose the height of a form from another site. The frame then keeps its starting height and reports `no-answer`, and stays that way however long it is left.
+**Native sizing is not reliable on every load.** Chrome can lose the height of a form from another site. The frame then keeps its starting height and reports `no-answer`, and stays that way. The figures here are from Chrome 158, headless, on Windows 11, with a form that carries only the meta tag. Rates moved widely from run to run.
 
-On an ordinary host page with the frame in its HTML, a form that only carries the meta tag was sized in 33 of 80 loads through this package (Chrome 158, headless, Windows 11; the rate moved widely from run to run). With the form asking once more a second after it had loaded, it was sized in 80 of 80:
+**On the host page, read the frame's layout right after it.** This needs nothing from the form:
+
+```html
+<iframe id="referral" src="https://forms.example.org/referral" title="Referral form" style="width: 100%; height: 600px"></iframe>
+<script>document.getElementById('referral').offsetHeight</script>
+```
+
+| Host page | Sized without the line | With it |
+| --- | --- | --- |
+| The ES module build | 10 of 20 | 20 of 20 |
+| The classic script build | 18 of 20 | 20 of 20 |
+| The ES module build, a script keeping the page busy for 2s | 8 of 20 | 19 of 20 |
+
+It was measured as an inline script, which a `Content-Security-Policy` has to allow, and for a frame written in the page's HTML. A frame added by script was not measured. Why the read helps is not known.
+
+**On the form's page, ask once more a moment after it has loaded:**
 
 ```html
 <script>
-  addEventListener('load', () => setTimeout(() => window.requestResize?.(), 1000))
+  addEventListener('load', () => setTimeout(() => { try { window.requestResize?.() } catch {} }, 1000))
 </script>
 ```
 
-The resizer picks the height up at its next try, within a few seconds. A call made as the page loads does not help. This is a measured workaround and not a guarantee.
+The resizer picks the height up at its next try, within a few seconds. In one run of 80 loads the form was sized in all 80 with this call and 33 without it. A host page still busy when the call arrives can lose it too, and a call made as the page loads does not help. `requestResize()` throws where the page is not framed by an origin its meta tag allows, such as a form opened in its own tab, hence the `try`.
 
-The fault is Chrome's and happens without this package: with `frame-sizing: content-height` written in a host page's HTML, a script that only kept the page busy for 60ms lost the height in 83 of 100 loads, against none of 100 with no script. Nothing tried from the host page brought a lost height back short of loading the form again, which the resizer does not do. In that test a form on the host page's own origin, or on another origin of the same site, was not affected.
+The fault is Chrome's and happens without this package: with `frame-sizing: content-height` written in a host page's HTML, a script after the frame that only kept the page busy for 60ms lost the height in 83 of 100 loads, against none of 100 with no script. In a separate run of 30 loads each, a form on the host page's own origin, or on another origin of the same site, was not affected. Once a height was lost, changing the frame's width, hiding and showing it, or leaving the style on did not bring it back. Loading the form again did, which the resizer does not do.
 
-Where the form's page cannot be changed at all, give the frame a starting height that suits the form. The [child script](#sizing-a-form-on-another-origin) does not have this fault, and is the choice where it can be added.
+Where neither line can be added, give the frame a starting height that suits the form. The [child script](#sizing-a-form-on-another-origin) does not have this fault, and is the choice where it can be added.
 
 ## How the height is measured
 

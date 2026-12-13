@@ -92,12 +92,12 @@ The form's own content security policy must allow the script (`script-src`). The
 
 ## A page that grows with its frame
 
-A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment, and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. Content added to such a page is followed the same way.
+A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment, and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. From then on the page is measured that way. Content added to such a page is followed the same way.
 
 | Point | Behavior |
 | --- | --- |
 | Ordinary pages | Never probed where the content fits the frame it asked for. Real growth that lands just as the frame is resized is probed once. |
-| What a visitor sees | On the same origin, nothing: the frame is changed and put back before anything is painted. From another origin the frame's height can change on screen for a moment, for a page that is probed. |
+| What a visitor sees | On the same origin, nothing: the frame is changed and put back before anything is painted. From another origin the frame's height can change on screen for a moment, for a page that is probed. From another site, a page that follows its frame was measured to drop to the starting height and back at each change of its content. |
 | A starting height taller than the page needs | Such a page keeps about that height, since it fills what it is given. Give the frame a starting height no taller than the form. |
 | A page sized only from the viewport, such as a full-height map | Settles near the starting height. |
 | A part sized from the viewport beside other content, such as a full-height banner above a form | The frame is given the starting height plus the other content. The banner then fills that frame, and what is below it scrolls inside. |

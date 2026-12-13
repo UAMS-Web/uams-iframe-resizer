@@ -146,7 +146,7 @@ export function createResizer(frame, origin, options) {
   const hadStyle = frame.hasAttribute('style')
   let applied = false
 
-  const probe = createProbe(frame, { value: startingHeight, priority: startingPriority }, () => boxExtra(frame), maxHeight)
+  const probe = createProbe(frame, { value: startingHeight, priority: startingPriority }, () => boxExtra(frame))
 
   /** @type {FrameState} */
   let state = 'pending'

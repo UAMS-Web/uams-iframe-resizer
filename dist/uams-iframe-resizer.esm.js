@@ -151,31 +151,31 @@ function d(e) {
 	};
 }
 var f = 2e3;
-function p(e, t, n, r) {
-	let i = e.ownerDocument.defaultView, a = null, o;
-	function s() {
-		let t = i.getComputedStyle(e);
+function p(e, t, n) {
+	let r = e.ownerDocument.defaultView, i = null, a;
+	function o() {
+		let t = r.getComputedStyle(e);
 		return e.clientHeight - (parseFloat(t.paddingTop) || 0) - (parseFloat(t.paddingBottom) || 0);
 	}
-	function c() {
-		if (!a) return;
-		let { css: t, hadStyle: n, scrolls: r } = a;
-		a = null, i.clearTimeout(o), r.note(), e.style.cssText = t, e.style.setProperty("transition", "none", "important"), e.clientHeight, e.style.cssText = t, n || e.removeAttribute("style"), r.restore();
+	function s() {
+		if (!i) return;
+		let { css: t, hadStyle: n, scrolls: o } = i;
+		i = null, r.clearTimeout(a), o.note(), e.style.cssText = t, e.style.setProperty("transition", "none", "important"), e.clientHeight, e.style.cssText = t, n || e.removeAttribute("style"), o.restore();
 	}
 	return {
-		end: c,
-		to(l) {
-			if (l === "back") return c(), s();
-			a || (a = {
+		end: s,
+		to(c) {
+			if (c === "back") return s(), o();
+			i || (i = {
 				css: e.style.cssText,
 				hadStyle: e.hasAttribute("style"),
-				height: s(),
+				height: o(),
 				scrolls: d(e)
-			}, o = i.setTimeout(c, f)), a.scrolls.note();
-			let u = l === "taller" ? Math.min(a.height + 100, Math.max(a.height, r)) + n() : 0;
-			e.style.setProperty("transition", "none", "important"), u ? e.style.setProperty("height", `${u}px`) : t.value ? e.style.setProperty("height", t.value, t.priority) : e.style.removeProperty("height");
-			let p = s();
-			return a.scrolls.restore(), p;
+			}, a = r.setTimeout(s, f)), i.scrolls.note();
+			let l = c === "taller" ? i.height + 100 + n() : 0;
+			e.style.setProperty("transition", "none", "important"), l ? e.style.setProperty("height", `${l}px`) : t.value ? e.style.setProperty("height", t.value, t.priority) : e.style.removeProperty("height");
+			let u = o();
+			return i.scrolls.restore(), u;
 		}
 	};
 }
@@ -214,7 +214,7 @@ function b(e, n, r) {
 	let b = e.style.getPropertyValue("height"), x = e.style.getPropertyPriority("height"), S = e.hasAttribute("style"), C = !1, w = p(e, {
 		value: b,
 		priority: x
-	}, () => v(e), f), T = "pending", E = null, D, O = 0, k = !1;
+	}, () => v(e)), T = "pending", E = null, D, O = 0, k = !1;
 	function A(t) {
 		if (t === T) return;
 		let n = T;
@@ -481,8 +481,8 @@ function N(e) {
 	return Math.ceil(i + (t.scrollY || 0) + a);
 }
 // src/watch.js
-var P = 100;
-function F(e, t, n) {
+var P = 100, F = 3;
+function I(e, t, n) {
 	let r = e.defaultView, i = !1, a, o;
 	function s() {
 		a !== void 0 && (t.cancelAnimationFrame(a), t.clearTimeout(o), a = void 0);
@@ -523,56 +523,56 @@ function F(e, t, n) {
 		schedule: l
 	};
 }
-function I(e) {
+function L(e) {
 	let t = e.defaultView, n = e.documentElement;
 	return !t || e.compatMode === "BackCompat" || !(n.scrollWidth > n.clientWidth) ? 0 : Math.max(0, t.innerHeight - n.clientHeight);
 }
-function L(e, t, n, r) {
-	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u;
-	function d() {
+function R(e, t, n, r) {
+	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0;
+	function f() {
 		let t = N(e);
-		return t && t + I(e);
+		return t && t + L(e);
 	}
-	function f(e, t = !1) {
+	function p(e, t = !1) {
 		e && e !== l && Math.abs(i.innerHeight - e) > 1 && (c = {
 			height: e,
 			probed: t
 		}), l = e, n(e);
 	}
-	function p() {
+	function m() {
 		if (o) return;
-		let e = d();
+		let e = f();
 		if (!r || !e) return n(e);
 		let t = i.innerHeight, a = e > t + 1, l = `${e}:${t}`;
 		if (c && Math.abs(t - c.height) <= 1) {
 			let { probed: t } = c;
 			if (c = void 0, a) {
-				t ? u = l : m(e);
+				t ? u = l : h(e);
 				return;
 			}
 		} else if (s && a) {
-			l !== u && m(e);
+			l !== u && h(e);
 			return;
 		}
-		f(e);
+		p(e);
 	}
-	async function m(e) {
+	async function h(e) {
 		let t = r, n = i.innerHeight, c = e, l = !1;
 		o = !0;
 		try {
-			await t("taller") && i.innerHeight - n >= 99 && (s = d() - e >= 98), s && (l = await t("start"), c = l ? d() : 0);
+			!s && await t("taller") && i.innerHeight - n >= 99 && (s = f() - e >= 98), s && (l = await t("start"), c = l ? f() : 0);
 		} finally {
 			await t("back"), o = !1;
 		}
-		a || (s && (u = `${e}:${n}`), c && f(c, l), g());
+		a || (s && (d = l ? 0 : d + 1, (l || d >= F) && (u = `${e}:${n}`, d = 0)), c && p(c, l), _());
 	}
-	let { stop: h, schedule: g } = F(e, t, p);
-	return p(), () => {
-		a = !0, h();
+	let { stop: g, schedule: _ } = I(e, t, m);
+	return m(), () => {
+		a = !0, g();
 	};
 }
 // src/same-origin.js
-var R = {
+var z = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n, probe: r }) {
 		let i = e.ownerDocument.defaultView;
@@ -583,14 +583,14 @@ var R = {
 		} catch {
 			return null;
 		}
-		return { detach: L(a, i, n, async (e) => r(e) !== null) };
+		return { detach: R(a, i, n, async (e) => r(e) !== null) };
 	}
-}, z = "0.4.0";
-function B(e, t, r = {}) {
-	let i = r.sources ?? [R, r.nativeSizing ? w : n];
+}, B = "0.4.0";
+function V(e, t, r = {}) {
+	let i = r.sources ?? [z, r.nativeSizing ? w : n];
 	return b(e, t, {
 		...r,
 		sources: i
 	});
 }
-export { h as DEFAULT_MAX_HEIGHT, m as DEFAULT_TIMEOUT, n as childProtocol, w as nativeSizing, B as resize, R as sameOrigin, z as version };
+export { h as DEFAULT_MAX_HEIGHT, m as DEFAULT_TIMEOUT, n as childProtocol, w as nativeSizing, V as resize, z as sameOrigin, B as version };

@@ -21,9 +21,8 @@ export const PROBE_LIMIT = 2000
  * @param {HTMLIFrameElement} frame
  * @param {{ value: string, priority: string }} starting The frame's own inline height.
  * @param {() => number} extra What the frame's height holds besides its content.
- * @param {number} maxHeight The tallest content height the frame may be given, which a probe keeps within.
  */
-export function createProbe(frame, starting, extra, maxHeight) {
+export function createProbe(frame, starting, extra) {
   const view = /** @type {Window} */ (frame.ownerDocument.defaultView)
   /** @type {{ css: string, hadStyle: boolean, height: number, scrolls: ReturnType<typeof holdScrolls> } | null} */
   let held = null
@@ -74,7 +73,8 @@ export function createProbe(frame, starting, extra, maxHeight) {
         timer = view.setTimeout(end, PROBE_LIMIT)
       }
       held.scrolls.note()
-      const taller = to === 'taller' ? Math.min(held.height + PROBE_BY, Math.max(held.height, maxHeight)) + extra() : 0
+      // Past `maxHeight` too, for the moment of the measurement: a page near that limit is told apart the same way.
+      const taller = to === 'taller' ? held.height + PROBE_BY + extra() : 0
       frame.style.setProperty('transition', 'none', 'important')
       if (taller) frame.style.setProperty('height', `${taller}px`)
       else if (starting.value) frame.style.setProperty('height', starting.value, starting.priority)

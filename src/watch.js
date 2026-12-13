@@ -4,6 +4,9 @@ import { PROBE_BY } from './probe.js'
 /** Milliseconds to wait for an animation frame before going ahead without one. */
 const FRAME_WAIT = 100
 
+/** How many times a probe that could not be finished is tried again for the same height. */
+const PROBE_TRIES = 3
+
 /**
  * Calls back when something happens that can change a page's height, at most once per animation frame.
  *
@@ -114,6 +117,7 @@ export function followHeight(doc, scheduler, report, probe) {
   let last
   /** @type {string | undefined} A height and frame height already accounted for. */
   let settled
+  let failed = 0
 
   function read() {
     const height = measureHeight(doc)
@@ -161,9 +165,9 @@ export function followHeight(doc, scheduler, report, probe) {
     let probed = false
     probing = true
     try {
-      // A frame held at a height, by `maxHeight` or the host's styles, cannot be made taller. A page already
-      // known to follow it is still measured at the start.
-      if ((await change('taller')) && view.innerHeight - frame >= PROBE_BY - 1) {
+      // A page once seen to follow its frame is measured at the start from then on, which holds for any
+      // page, and also works where the frame is held at a height and cannot be made taller.
+      if (!follows && (await change('taller')) && view.innerHeight - frame >= PROBE_BY - 1) {
         follows = read() - height >= PROBE_BY - 2
       }
       if (follows) {
@@ -175,8 +179,14 @@ export function followHeight(doc, scheduler, report, probe) {
       probing = false
     }
     if (stopped) return
-    // Whatever came of it, the same height in the same frame is not probed again.
-    if (follows) settled = `${height}:${frame}`
+    // The same height in the same frame is not probed again, unless the probe could not be finished.
+    if (follows) {
+      failed = probed ? 0 : failed + 1
+      if (probed || failed >= PROBE_TRIES) {
+        settled = `${height}:${frame}`
+        failed = 0
+      }
+    }
     if (result) send(result, probed)
     // For what changed while the frame was being probed.
     schedule()

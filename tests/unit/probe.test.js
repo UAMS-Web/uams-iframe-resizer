@@ -16,7 +16,8 @@ const FORMS = 'https://forms.example.org'
 const turn = () => new Promise((done) => setTimeout(done, 5))
 
 /** A framed page in a frame that starts 150px tall, sized by whatever it reports. */
-function framed(content, { probing = true, max = 3000, startFails = false } = {}) {
+function framed(content, { probing = true, max = 3000, startFails = 0 } = {}) {
+  let failures = startFails
   const listeners = {}
   const view = {
     innerHeight: 150,
@@ -44,7 +45,8 @@ function framed(content, { probing = true, max = 3000, startFails = false } = {}
 
   const reports = []
   const probes = []
-  let kept = 0
+  /** @type {number | undefined} */
+  let kept
   const resizeTo = (height) => {
     if (view.innerHeight === height) return
     view.innerHeight = height
@@ -52,13 +54,18 @@ function framed(content, { probing = true, max = 3000, startFails = false } = {}
   }
   const probe = async (to) => {
     probes.push(to)
-    if (to === 'taller') {
-      kept = view.innerHeight
-      view.innerHeight = Math.min(kept + 100, max)
-    } else if (to === 'start') {
-      if (startFails) return false
-      view.innerHeight = 150
-    } else view.innerHeight = kept
+    // As the parent does: the height to go back to is the one the frame had when the probe began.
+    if (to === 'back') {
+      view.innerHeight = kept ?? view.innerHeight
+      kept = undefined
+      return true
+    }
+    kept ??= view.innerHeight
+    if (to === 'taller') view.innerHeight = kept + 100
+    else if (failures > 0) {
+      failures -= 1
+      return false
+    } else view.innerHeight = 150
     return true
   }
   const stop = followHeight(
@@ -77,6 +84,7 @@ function framed(content, { probing = true, max = 3000, startFails = false } = {}
     reports,
     probes,
     stop,
+    failNext: (times) => (failures = times),
     async settle() {
       for (let i = 0; i < 40; i += 1) await turn()
     },
@@ -127,9 +135,23 @@ describe('a page that grows with its frame', () => {
   })
 
   it('gives up on a height it cannot measure, and does not keep trying', async () => {
-    page = framed(wrapper(), { startFails: true })
+    page = framed(wrapper(), { startFails: Infinity })
     await page.settle()
-    expect(page.probes).toEqual(['taller', 'start', 'back'])
+    expect(page.probes.filter((to) => to === 'start')).toHaveLength(3)
+    expect(page.view.innerHeight).toBe(400)
+  })
+
+  it('tries again for a height it could not measure once', async () => {
+    page = framed(wrapper())
+    await page.settle()
+    page.failNext(1)
+    await page.change(wrapper(300))
+    expect(page.view.innerHeight).toBe(700)
+  })
+
+  it('tells a page within a probe of its tallest frame', async () => {
+    page = framed(wrapper(), { max: 450 })
+    await page.settle()
     expect(page.view.innerHeight).toBe(400)
   })
 
@@ -329,12 +351,12 @@ describe('an older script on one side', () => {
     expect(asked()).toEqual(['taller', 'start'])
   })
 
-  it('keeps within maxHeight', () => {
+  it('makes a frame near maxHeight the whole step taller, for the measurement only', () => {
     const { frame, receive } = crossFrame()
     handle = resize(frame, FORMS, { sources: [childProtocol], maxHeight: 450 })
     receive(message('height', { height: 400 }))
     receive(message('probe', { to: 'taller' }))
-    expect(frame.style.height).toBe('450px')
+    expect(frame.style.height).toBe('500px')
     receive(message('probe', { to: 'back' }))
     expect(frame.style.height).toBe('400px')
   })

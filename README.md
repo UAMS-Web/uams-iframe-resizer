@@ -92,7 +92,7 @@ The form's own content security policy must allow the script (`script-src`). The
 
 ## A page that grows with its frame
 
-A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment, within `maxHeight`, and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. Content added to such a page or taken from it is followed the same way.
+A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment, and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. Content added to such a page is followed the same way.
 
 | Point | Behavior |
 | --- | --- |
@@ -102,6 +102,7 @@ A page sized from the viewport, such as a `height: 100%` wrapper inside a body w
 | A page sized only from the viewport, such as a full-height map | Settles near the starting height. |
 | A part sized from the viewport beside other content, such as a full-height banner above a form | The frame is given the starting height plus the other content. The banner then fills that frame, and what is below it scrolls inside. |
 | Not caught | A page that answers a resize later, such as a `resize` handler on a timer that sets a height from `innerHeight`. It climbs to `maxHeight`. Size such a page from its content, or set a lower `maxHeight`. |
+| Content removed from such a page | Followed where the height read from the page changes. Content removed from inside a full-height wrapper leaves that height as it was, so the frame stays as tall until something else changes it. |
 | An older script on one side | A child script or parent script from 0.4.0 or earlier probes nothing and behaves as before. |
 
 ## Bringing a frame into view

@@ -176,8 +176,11 @@ describe('content that shrinks inside a wrapper as tall as the frame (#40)', () 
 
   it('does not keep probing a page held at its tallest for content that only moves about', async () => {
     const carousel = (bottom) => Object.assign(inside(700, 8), { bottom })
-    page = framed(carousel(708), { max: 600 })
+    // Seen to follow its frame while it still fit, and then grown past the frame's limit.
+    page = framed(inside(400, 8), { max: 600 })
     await page.settle()
+    await page.change(carousel(708))
+    expect(page.view.innerHeight).toBe(600)
     await page.change(carousel(650))
     const probed = page.probes.length
     for (const bottom of [708, 650, 708, 650]) await page.change(carousel(bottom))

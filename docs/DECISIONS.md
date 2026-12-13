@@ -52,3 +52,27 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** Leaving it documented, since a multi-step form built this way keeps its tallest step's height; probing on every change to the page, which would move cross-origin frames on each keystroke that changes the document; probing at intervals.
 
 **Companion.** [#40](https://github.com/UAMS-Web/uams-iframe-resizer/issues/40).
+
+---
+
+## 2026-12-12 Handle the unseen change under a full-height body, and leave the scrollbar cases documented (#35, #43)
+
+**Decision.** The shared watcher observes the size of every element, including those added later (the project owner's decision on #35). The two scrollbar cases, wrapped text measured narrower and the full-width square image, stay documented.
+
+**Why.** Under a full-height body the page's own boxes keep their size, so a change that touches no node or attribute went unseen and its content stayed hidden. Which forms will be embedded is not known in advance. Each scrollbar case still ends at a height that loses no content.
+
+**Rejected.** Hiding the frame's scrollbar once it has answered, which would make content the resizer misses unreachable; leaving the full-height case documented; observing inside shadow roots, since only the host's box counts toward the height; polling.
+
+**Companion.** [#35](https://github.com/UAMS-Web/uams-iframe-resizer/issues/35), [#43](https://github.com/UAMS-Web/uams-iframe-resizer/issues/43).
+
+---
+
+## 2026-12-12 Do not speak the iframe-resizer v5 child protocol yet (#16)
+
+**Decision.** Not built (the project owner's decision on #16). Reopen it when a form that is or will be embedded carries the vendor child script and its page cannot be changed.
+
+**Why.** The one form recorded carries no vendor child and is maintained by UAMS IT, and the vendor's documentation does not give the message format, so building it would mean observing a vendor page and maintaining code no form uses.
+
+**Rejected.** Leaving the ticket open until such a form appears; building the source ahead of need.
+
+**Companion.** [#16](https://github.com/UAMS-Web/uams-iframe-resizer/issues/16).

@@ -165,6 +165,13 @@ addEventListener('message', async (event) => {
     const added = document.createElement('div')
     added.style.height = '50px'
     document.body.append(added)
+  } else if (act === 'churn50') {
+    // Elements taken out and new ones put in, as a form that redraws a list does, and 50px taller.
+    const some = [...document.body.children].filter((each) => each.tagName !== 'SCRIPT').slice(-1000)
+    for (const each of some) each.replaceWith(each.cloneNode(true))
+    const added = document.createElement('div')
+    added.style.height = '50px'
+    document.body.append(added)
   } else if (act === 'css50') {
     document.body.style.paddingBottom = (parseFloat(document.body.style.paddingBottom || '0') + 50) + 'px'
   }

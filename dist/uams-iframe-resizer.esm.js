@@ -497,15 +497,27 @@ function I(e, t, n) {
 		i || a !== void 0 || (a = t.requestAnimationFrame(c), o = t.setTimeout(c, P));
 	}
 	let u = r.ResizeObserver ? new r.ResizeObserver(l) : null;
-	e.documentElement && u?.observe(e.documentElement), e.body && u?.observe(e.body);
-	let d = new r.MutationObserver(l);
-	d.observe(e.documentElement, {
+	function d(e, t) {
+		if (!u || e.nodeType !== 1) return;
+		let n = e;
+		u[t](n);
+		for (let e of n.getElementsByTagName("*")) u[t](e);
+	}
+	e.documentElement && d(e.documentElement, "observe");
+	let f = new r.MutationObserver((e) => {
+		for (let t of e) {
+			for (let e of t.removedNodes) e.isConnected || d(e, "unobserve");
+			for (let e of t.addedNodes) e.isConnected && d(e, "observe");
+		}
+		l();
+	});
+	f.observe(e.documentElement, {
 		attributes: !0,
 		characterData: !0,
 		childList: !0,
 		subtree: !0
 	});
-	let f = [
+	let p = [
 		"load",
 		"transitionend",
 		"animationend",
@@ -514,15 +526,15 @@ function I(e, t, n) {
 		"focusin",
 		"focusout"
 	];
-	for (let t of f) e.addEventListener(t, l, !0);
+	for (let t of p) e.addEventListener(t, l, !0);
 	r.addEventListener("resize", l), e.fonts?.addEventListener?.("loadingdone", l);
-	function p() {
-		i = !0, s(), u?.disconnect(), d.disconnect();
-		for (let t of f) e.removeEventListener(t, l, !0);
+	function m() {
+		i = !0, s(), u?.disconnect(), f.disconnect();
+		for (let t of p) e.removeEventListener(t, l, !0);
 		r.removeEventListener("resize", l), e.fonts?.removeEventListener?.("loadingdone", l);
 	}
 	return {
-		stop: p,
+		stop: m,
 		schedule: l
 	};
 }

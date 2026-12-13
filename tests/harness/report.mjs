@@ -73,7 +73,6 @@ export function report(results, { date, system, headed }) {
         s.verdict,
       ]),
     )
-  const observing = results.cost.filter((c) => c.observing).map((c) => c.observing)
 
   const markdown = `# Harness results
 
@@ -95,20 +94,9 @@ ${table(['Run', 'Stages', 'Shift by stage', 'Top by step', 'Resizer states'], ru
 
 ## Scrollbars and full-height bodies
 
-The cases of #23, in a frame 400px wide that starts 150px tall, by the resizer on the same origin and by the child script from another. They are recorded and not required. "Rendered heights" is each new height the frame was rendered at during the stage, and "page width" the width the page had for its content at the end, which is under 400 where a scrollbar takes room. \`rule\` adds a style rule that shows 300px, and \`shadow\` adds 300px inside a shadow root; neither changes a node or attribute of the page. \`touch\` then changes an attribute.
+The cases of #23, in a frame 400px wide that starts 150px tall, by the resizer on the same origin and by the child script from another. The `full-height` runs are required to be sized, and the rest are recorded. "Rendered heights" is each new height the frame was rendered at during the stage, and "page width" the width the page had for its content at the end, which is under 400 where a scrollbar takes room. \`rule\` adds a style rule that shows 300px, and \`shadow\` adds 300px inside a shadow root; neither changes a node or attribute of the page. \`touch\` then changes an attribute.
 
 ${table(['Run', 'Stage', 'Needed', 'Rendered heights', 'Height', 'Page width', 'Verdict'], cases)}
-
-## Cost of observing more boxes
-
-The large page, same origin, with the resizer attached and a further \`ResizeObserver\` in the framed page over no box, each child of \`body\` or every element in it. Medians of five rounds that take the three in turn. "Start" is the time until the observer's first report. An observer that also followed added and removed elements is not measured.
-
-${table(
-  ['Observed', 'Boxes', 'Start, ms', 'HTML change, ms', 'CSS change, ms'],
-  observing.flatMap((o) =>
-    ['none', 'children', 'all'].map((name) => [name, o[`${name}.boxes`], o[`${name}.start`], o[`${name}.html`], o[`${name}.css`]]),
-  ),
-)}
 
 ## Height readings by layout
 
@@ -127,10 +115,10 @@ ${table(
 
 ## Cost of the child script
 
-Frames from another origin, timed from the message that asks the form for a change (median of 5): until the child's height arrives at the parent, and until the frame is rendered at it. "Another port" is a form on the parent's site, which this browser runs in the parent's process. "Another site" runs in a process of its own. The budget is ${BUDGET.small}ms on the small page and ${BUDGET.large}ms on the large one, for every arrival and for rendering from another site.
+Frames from another origin, timed from the message that asks the form for a change (median of 5), where "add and remove" replaces up to 1000 elements with new ones: until the child's height arrives at the parent, and until the frame is rendered at it. "Another port" is a form on the parent's site, which this browser runs in the parent's process. "Another site" runs in a process of its own. The budget is ${BUDGET.small}ms on the small page and ${BUDGET.large}ms on the large one, for every arrival and for rendering from another site.
 
 ${table(
-  ['Page', 'Form', 'HTML change, arrived, ms', 'HTML change, rendered, ms', 'CSS change, arrived, ms', 'CSS change, rendered, ms'],
+  ['Page', 'Form', 'HTML change, arrived, ms', 'HTML change, rendered, ms', 'CSS change, arrived, ms', 'CSS change, rendered, ms', 'Add and remove, arrived, ms', 'Add and remove, rendered, ms'],
   results.cost.flatMap((c) =>
     ['port', 'site'].map((name) => [
       c.size,
@@ -139,6 +127,8 @@ ${table(
       c[`${name}.html.rendered`],
       c[`${name}.css.arrived`],
       c[`${name}.css.rendered`],
+      c[`${name}.churn.arrived`],
+      c[`${name}.churn.rendered`],
     ]),
   ),
 )}

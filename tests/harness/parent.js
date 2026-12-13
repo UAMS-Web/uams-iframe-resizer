@@ -526,7 +526,6 @@ async function cost(size) {
     }
     handle?.destroy()
   }
-  if (size === 'large') Object.assign(result, await observing(size))
   // `port` is a form on another port, which shares the parent's process, and `site` one on another site.
   for (const [name, origin] of [
     ['port', formOrigin],
@@ -536,7 +535,7 @@ async function cost(size) {
     const frame = stage.querySelector('iframe')
     await sleep(1000)
     recording.stop()
-    for (const kind of ['html', 'css']) {
+    for (const kind of ['html', 'css', 'churn']) {
       const times = []
       for (let i = 0; i < 5; i += 1) {
         times.push(await childLatency(frame, `${kind}50`))
@@ -549,48 +548,6 @@ async function cost(size) {
     handle?.destroy()
   }
   return result
-}
-
-/**
- * What it costs a large page to observe more boxes than `html` and `body`: the time to start observing, and
- * then the time from a change to the rendered height, with each set observed in turn over five rounds.
- */
-async function observing(size) {
-  const { frame, handle, recording } = await frameForm({ sizing: 'core', origin: location.origin, query: { size } })
-  await sleep(1000)
-  recording.stop()
-  const doc = frame.contentDocument
-  const sets = {
-    none: () => [],
-    children: () => [...doc.body.children],
-    all: () => [...doc.body.getElementsByTagName('*')],
-  }
-  const times = {}
-  const note = (key, value) => (times[key] ??= []).push(value)
-  for (let i = 0; i < 5; i += 1) {
-    for (const [name, list] of Object.entries(sets)) {
-      const targets = list()
-      let delivered
-      const observer = new frame.contentWindow.ResizeObserver(() => delivered?.())
-      const start = performance.now()
-      if (targets.length) {
-        await new Promise((done) => {
-          delivered = done
-          for (const target of targets) observer.observe(target)
-        })
-      }
-      note(`${name}.start`, performance.now() - start)
-      note(`${name}.boxes`, targets.length)
-      await sleep(200)
-      for (const kind of ['html', 'css']) {
-        note(`${name}.${kind}`, await latency(frame, kind, false))
-        await sleep(200)
-      }
-      observer.disconnect()
-    }
-  }
-  handle.destroy()
-  return { observing: Object.fromEntries(Object.entries(times).map(([key, values]) => [key, median(values)])) }
 }
 
 const results = { native, userAgent: navigator.userAgent, runs: [], readings: [], cost: [] }

@@ -44,11 +44,30 @@ export function watchSize(doc, scheduler, changed) {
     fallback = scheduler.setTimeout(run, FRAME_WAIT)
   }
 
+  // The size of every element is watched, not only the page's: under a full-height body the page's boxes keep
+  // their size while something inside them grows, such as by a `:hover` rule or in a shadow root.
   const resizeObserver = win.ResizeObserver ? new win.ResizeObserver(schedule) : null
-  if (doc.documentElement) resizeObserver?.observe(doc.documentElement)
-  if (doc.body) resizeObserver?.observe(doc.body)
 
-  const mutationObserver = new win.MutationObserver(schedule)
+  /**
+   * @param {Node} node
+   * @param {'observe' | 'unobserve'} method Applied to the node and to every element in it.
+   */
+  function sizes(node, method) {
+    if (!resizeObserver || node.nodeType !== 1) return
+    const element = /** @type {Element} */ (node)
+    resizeObserver[method](element)
+    for (const each of element.getElementsByTagName('*')) resizeObserver[method](each)
+  }
+  if (doc.documentElement) sizes(doc.documentElement, 'observe')
+
+  const mutationObserver = new win.MutationObserver((records) => {
+    for (const record of records) {
+      // One that was moved is still on the page.
+      for (const node of record.removedNodes) if (!node.isConnected) sizes(node, 'unobserve')
+      for (const node of record.addedNodes) if (node.isConnected) sizes(node, 'observe')
+    }
+    schedule()
+  })
   mutationObserver.observe(doc.documentElement, {
     attributes: true,
     characterData: true,

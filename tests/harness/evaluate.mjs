@@ -118,6 +118,8 @@ export const PROBE_RUNS = ['viewport-wrapper', 'viewport-min-height']
     ['grow/viewport-wrapper', 'shrink/wrapper-content', 'shrink/wrapper-content-margin'].flatMap((id) =>
       ['resizer', 'child-script', 'other-site'].map((source) => `${id}/${source}`),
     ),
+    // Growth that changes no node or attribute, under a full-height body (#43).
+    ['rule', 'shadow'].flatMap((act) => ['resizer', 'child-script'].map((source) => `case/full-height/${act}/${source}`)),
   )
 
 /**
@@ -175,10 +177,13 @@ export function revealFailures(runs) {
 export const BUDGETED = [
   'port.html.arrived',
   'port.css.arrived',
+  'port.churn.arrived',
   'site.html.arrived',
   'site.css.arrived',
+  'site.churn.arrived',
   'site.html.rendered',
   'site.css.rendered',
+  'site.churn.rendered',
 ]
 
 /**

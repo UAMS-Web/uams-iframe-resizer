@@ -107,7 +107,8 @@ const wrapper = (extra = 0) => (frame) => Math.max(frame, 384) + 16 + extra
 
 /** Content of a height of its own inside a wrapper as tall as the frame, with a margin around it. */
 function inside(height, margin) {
-  const content = (frame) => Math.max(frame - 2 * margin, height) + 2 * margin
+  // As a browser lays it out: the wrapper is as tall as the frame, and the margin adds to that.
+  const content = (frame) => Math.max(frame, height) + 2 * margin
   content.bottom = height + margin
   return content
 }

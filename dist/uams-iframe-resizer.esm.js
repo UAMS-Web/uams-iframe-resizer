@@ -547,8 +547,8 @@ function R(e, t, n, r) {
 		let e = _();
 		if (!r || !e) return n(e);
 		let t = i.innerHeight, a = e > t + 1, l = `${e}:${t}`;
-		f !== void 0 && g.bottom < f - 1 && (p = !0), f = g.bottom, Math.abs(e - t) > 1 && (p = !1, m = 1e400);
-		let d = p && !h && g.bottom < m - 1;
+		f !== void 0 && g.bottom < f - 1 && (p = !0), f = g.bottom, (e < t - 1 || !s && e > t + 1) && (p = !1, m = 1e400);
+		let d = p && (s || !h) && g.bottom < m - 1;
 		if (c && Math.abs(t - c.height) <= 1) {
 			let { probed: t } = c;
 			if (c = void 0, a) {

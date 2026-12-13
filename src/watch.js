@@ -153,13 +153,14 @@ export function followHeight(doc, scheduler, report, probe) {
     const key = `${height}:${frame}`
     if (before !== undefined && seen.bottom < before - 1) moved = true
     before = seen.bottom
-    // A height other than the frame's says what the page needs. Only one equal to it can hide that content
-    // inside a wrapper as tall as the frame has moved up, and only a probe can then tell.
-    if (Math.abs(height - frame) > 1) {
+    // A wrapper as tall as the frame hides that what is inside it has moved up, and only a probe can then tell.
+    // A shorter height says what the page needs. So does a taller one, unless the page grows with its frame,
+    // where a margin around the wrapper makes it taller than the frame whatever is inside.
+    if (height < frame - 1 || (!follows && height > frame + 1)) {
       moved = false
       quiet = Infinity
     }
-    const hidden = moved && !fixed && seen.bottom < quiet - 1
+    const hidden = moved && (follows || !fixed) && seen.bottom < quiet - 1
     if (asked && Math.abs(frame - asked.height) <= 1) {
       const { probed } = asked
       asked = undefined

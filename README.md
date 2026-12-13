@@ -127,7 +127,7 @@ Who controls a form's page differs from form to form: the same site, another tea
 | --- | --- | --- |
 | On the host page's own origin | Sized by the parent, with nothing added. | `bringIntoViewOnLoad`, where the step loads a new page. |
 | Carries the child script | Sized. | The form calls `bringIntoView()`, or `bringIntoViewOnLoad` covers a step that loads a new page. |
-| Carries only the [native sizing](#native-sizing) meta tag | Sized with `nativeSizing`, in browsers that support it. | `bringIntoViewOnLoad`, where the step loads a new page. |
+| Carries only the [native sizing](#native-sizing) meta tag | Sized with `nativeSizing`, in browsers that support it, but [not on every load](#when-a-frame-stays-unsized). | `bringIntoViewOnLoad`, where the step loads a new page. |
 | Carries none of these, and each step is a new page | Stays at the height the host gives the frame, and scrolls inside it. | `bringIntoViewOnLoad`. |
 | Carries none of these, and changes step on the same page | Stays at the host's height. | Nothing: the host page gets no signal. |
 | Refuses to be framed (`X-Frame-Options` or `frame-ancestors`) | Nothing: the browser shows no form. | Nothing. |
@@ -152,14 +152,14 @@ What the host page cannot see, and so does not handle:
 
 ### Deciding what to do about a form
 
-To find which row a form is in, frame it on a test page with `nativeSizing` on and watch its state in Chrome or Edge 154 or later: `answered` means it can be sized as it is. A browser that refuses to frame it says so in its console. Then:
+To find which row a form is in, frame it on a test page with `nativeSizing` on and watch its state in Chrome or Edge 154 or later: `answered` means it can be sized as it is, and `no-answer` is not proof that it cannot, since [a load can be missed](#when-a-frame-stays-unsized). A browser that refuses to frame it says so in its console. Then:
 
 **Ask whoever controls the form's page** for what is missing, in this order:
 
 1. Permission to be framed, where it is refused: a `Content-Security-Policy` `frame-ancestors` header that names the host's origin, with no `X-Frame-Options` header that forbids it.
 2. The [child script](#sizing-a-form-on-another-origin), with `data-parent-origin` naming the host's origin. It gives sizing in every browser this package supports.
 3. A call to `window.uamsIframeResizeChild?.bringIntoView()` after each step, where steps change on the same page.
-4. Where they cannot add a script file, the [native sizing](#native-sizing) meta tag, with its `requestResize()` calls. It sizes in fewer browsers.
+4. Where they cannot add a script file, the [native sizing](#native-sizing) meta tag, with its `requestResize()` calls, [one of them after load](#when-a-frame-stays-unsized). It sizes in fewer browsers.
 
 **Do without the form** where it cannot be framed and that cannot change, or where it must open at its full height and nobody can add either the script or the meta tag. A link to it still works.
 
@@ -187,6 +187,39 @@ uamsIframeResize(frame, 'https://forms.example.org', { nativeSizing: true })
 | A page that also runs the child script | The child script takes over with its first height, and native sizing stays off until the frame's next `load` event, which for a script that answers early is the same page's. The script needs no `requestResize()` calls. |
 | A same-origin frame | Measured by the parent, as without the option. |
 | What it sets on the frame | `height: auto`, `frame-sizing: content-height` and `max-height`. A lower one of the host's is left alone, as is one that is not a length, such as a percentage, until the page passes `maxHeight`. All are taken off on `destroy()`. Each trial also sets the transition and minimum height aside for an instant and puts back any scroll position it moved, so a host may see a `scroll` event that ends where it began. |
+
+### When a frame stays unsized
+
+**Native sizing is not reliable on every load.** Chrome can lose the height of a form from another site. The frame then keeps its starting height and reports `no-answer`, and stays that way. The figures here are from Chrome 158, headless, on Windows 11, with a form that carries only the meta tag. Rates moved widely from run to run.
+
+**On the host page, read the frame's layout right after it.** This needs nothing from the form:
+
+```html
+<iframe id="referral" src="https://forms.example.org/referral" title="Referral form" style="width: 100%; height: 600px"></iframe>
+<script>document.getElementById('referral').offsetHeight</script>
+```
+
+| Host page | Sized without the line | With it |
+| --- | --- | --- |
+| The ES module build | 10 of 20 | 20 of 20 |
+| The classic script build | 18 of 20 | 20 of 20 |
+| The ES module build, a script keeping the page busy for 2s | 8 of 20 | 19 of 20 |
+
+It was measured as an inline script, which a `Content-Security-Policy` has to allow, and for a frame written in the page's HTML. A frame added by script was not measured. Why the read helps is not known.
+
+**On the form's page, ask once more a moment after it has loaded:**
+
+```html
+<script>
+  addEventListener('load', () => setTimeout(() => { try { window.requestResize?.() } catch {} }, 1000))
+</script>
+```
+
+The resizer picks the height up at its next try, within a few seconds. In one run of 80 loads the form was sized in all 80 with this call and 33 without it. A host page still busy when the call arrives can lose it too, and a call made as the page loads does not help. `requestResize()` throws where the page is not framed by an origin its meta tag allows, such as a form opened in its own tab, hence the `try`.
+
+The fault is Chrome's and happens without this package: with `frame-sizing: content-height` written in a host page's HTML, a script after the frame that only kept the page busy for 60ms lost the height in 83 of 100 loads, against none of 100 with no script. In a separate run of 30 loads each, a form on the host page's own origin, or on another origin of the same site, was not affected. Once a height was lost, changing the frame's width, hiding and showing it, or leaving the style on did not bring it back. Loading the form again did, which the resizer does not do.
+
+Where neither line can be added, give the frame a starting height that suits the form. The [child script](#sizing-a-form-on-another-origin) does not have this fault, and is the choice where it can be added.
 
 ## How the height is measured
 

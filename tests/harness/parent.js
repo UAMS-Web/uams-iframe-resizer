@@ -130,7 +130,25 @@ function inView(frame) {
   return top >= around.top - 1 && top < around.bottom
 }
 
+/**
+ * Loads a host page of its own, with the form in its HTML and the resizer started by its script, which a frame
+ * added by this page does not reproduce. Read once, after the resizer's try that follows a late request.
+ */
+async function hostPage(scenario) {
+  stage.textContent = ''
+  const page = document.createElement('iframe')
+  page.style.cssText = 'display:block;width:600px;height:650px;border:0'
+  const load = loaded(page)
+  page.src = `/host-page?${new URLSearchParams(scenario.query)}`
+  stage.append(page)
+  await load
+  await sleep(4500)
+  const height = page.contentDocument.querySelector('iframe').offsetHeight
+  return { ...scenario, framed: true, states: [], stages: [{ name: 'loaded', needed: scenario.needed, height }] }
+}
+
 async function run(scenario) {
+  if (scenario.page) return hostPage(scenario)
   const origin = origins()[scenario.origin]
   const { frame, handle, states, started, recording } = await frameForm({ ...scenario, origin })
   const first = await settle(recording, started)
@@ -259,6 +277,11 @@ function scenarios() {
   ]) {
     add(`steady/${sizing}`, { origin, sizing, needed: 700, query: { layout: 'steady', meta: 'star', request: '0' } })
   }
+  // Chrome can lose a form's height when a host page starts up with a form from another site already in its HTML.
+  // Repeated, since it does not happen on every load: sized every time where the form asks once more after it has
+  // loaded, and recorded without that request, which shows whether the browser still loses it.
+  for (let i = 1; i <= 20; i += 1) add(`option/host-page/${i}`, { page: true, needed: 400, query: { late: '1000' } })
+  for (let i = 1; i <= 20; i += 1) add(`host-page/no-late-request/${i}`, { page: true, needed: 400, query: {} })
   const steps = [
     { do: 'next', needed: STEPS.two },
     { do: 'back', needed: STEPS.one },

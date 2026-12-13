@@ -40,3 +40,15 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** Leaving it documented and relying on native frame sizing; building the same-origin half alone; probing before every new height, which would move every cross-origin frame on every growth; holding the frame at the height it had when detected, which clips content added later and never shrinks.
 
 **Companion.** [#36](https://github.com/UAMS-Web/uams-iframe-resizer/issues/36).
+
+---
+
+## 2026-12-12 See content shrink inside a full-height wrapper by how low it reaches (#40)
+
+**Decision.** Alongside the height, both scripts note how low the text and the boxes with nothing in them reach. Where that moves up while the frame and the height stay as they were, the page is probed, and only a page that grows with its frame is measured again.
+
+**Why.** Such a wrapper holds the height at the frame's, so the height cannot show the change. The lowest content can, at no cost to the layout, and the probe already tells which pages the height misleads.
+
+**Rejected.** Leaving it documented, since a multi-step form built this way keeps its tallest step's height; probing on every change to the page, which would move cross-origin frames on each keystroke that changes the document; probing at intervals.
+
+**Companion.** [#40](https://github.com/UAMS-Web/uams-iframe-resizer/issues/40).

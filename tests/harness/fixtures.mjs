@@ -86,6 +86,16 @@ const hidden = (full) => ({
   body: HIDDEN,
 })
 
+// 700px of content inside a wrapper as tall as the body, which hides from the height read that it shrank.
+const inWrapper = (margin) => ({
+  needed: 700 + 2 * margin,
+  style: `html,body{height:100%}body{margin:${margin}px}`,
+  body: `<div style="height:100%">${block(700, '', 'inner')}</div>`,
+})
+
+/** Content that shrinks to 200px inside a full-height wrapper (#40). The `trim` request shrinks it. */
+export const WRAPPED_CONTENT = { 'wrapper-content': inWrapper(0), 'wrapper-content-margin': inWrapper(8) }
+
 /**
  * The cases where a scrollbar or a full-height body hides a change (#23). They are recorded and not required.
  */
@@ -163,7 +173,8 @@ addEventListener('message', async (event) => {
   } else if (act === 'rule') document.styleSheets[0].insertRule('#more{display:block}', document.styleSheets[0].cssRules.length)
   else if (act === 'shadow') {
     byId('host').shadowRoot.append(Object.assign(document.createElement('div'), { style: 'height:300px' }))
-  } else if (act === 'touch') document.body.dataset.touched = '1'
+  } else if (act === 'trim') byId('inner').style.height = '200px'
+  else if (act === 'touch') document.body.dataset.touched = '1'
   else if (act === 'width') return parent.postMessage({ width: document.documentElement.clientWidth }, '*')
   else if (act === 'next' || act === 'back') {
     if (${JSON.stringify(mode)} === 'reload') {
@@ -237,6 +248,7 @@ export function formPage(query, parentOrigin) {
   } else if (query.get('size') === 'large') content = large()
   else if (query.get('layout') === 'steady') content = STEADY
   else if (query.get('case')) content = CASES[query.get('case')]
+  else if (WRAPPED_CONTENT[query.get('layout')]) content = WRAPPED_CONTENT[query.get('layout')]
   else content = LAYOUTS[query.get('layout') || 'plain']
 
   const post = query.get('post') ? poster(Number(query.get('post'))) : ''

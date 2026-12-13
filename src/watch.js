@@ -118,9 +118,12 @@ export function followHeight(doc, scheduler, report, probe) {
   /** @type {string | undefined} A height and frame height already accounted for. */
   let settled
   let failed = 0
+  /** @type {{ height: number, frame: number, content: number } | undefined} The measurement before this one. */
+  let before
+  const seen = { bottom: 0 }
 
   function read() {
-    const height = measureHeight(doc)
+    const height = measureHeight(doc, seen)
     // Zero means nothing to measure, and stays zero.
     return height && height + scrollbarHeight(doc)
   }
@@ -142,6 +145,15 @@ export function followHeight(doc, scheduler, report, probe) {
     const frame = view.innerHeight
     const over = height > frame + 1
     const key = `${height}:${frame}`
+    // The content has moved up, and the height, which the frame may be holding up, has not: a wrapper as tall
+    // as the frame hides that what is inside it shrank. Only a probe can tell.
+    const hidden =
+      !!before &&
+      frame === before.frame &&
+      height >= frame - 1 &&
+      height >= before.height - 1 &&
+      seen.bottom < before.content - 1
+    before = { height, frame, content: seen.bottom }
     if (asked && Math.abs(frame - asked.height) <= 1) {
       const { probed } = asked
       asked = undefined
@@ -150,8 +162,14 @@ export function followHeight(doc, scheduler, report, probe) {
         else check(height)
         return
       }
+    } else if (hidden) {
+      check(height)
+      return
     } else if (follows && over) {
       if (key !== settled) check(height)
+      return
+    } else if (follows && asked && height >= frame - 1) {
+      // The height read is only the frame's own, which the one asked for has yet to replace.
       return
     }
     send(height)

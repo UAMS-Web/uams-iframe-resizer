@@ -269,6 +269,17 @@ function scenarios() {
   ]) {
     add(`grow/viewport-wrapper/${source}`, { sizing: 'core', actions: [{ do: 'grow', needed: 700 }, { do: 'shrink', needed: 400 }], ...rest })
   }
+  // Content that shrinks inside a wrapper as tall as the frame, which the page's height does not show (#40).
+  for (const [layout, margin] of [['wrapper-content', 0], ['wrapper-content-margin', 8]]) {
+    for (const [source, rest] of [
+      ['resizer', { origin: 'same', query: { layout } }],
+      ['child-script', { query: { layout, child: '1' } }],
+      ['other-site', { origin: 'site', query: { layout, child: '1' } }],
+    ]) {
+      const actions = [{ do: 'trim', needed: 200 + 2 * margin }]
+      add(`shrink/${layout}/${source}`, { sizing: 'core', needed: 700 + 2 * margin, actions, ...rest })
+    }
+  }
   const plain = added(LAYOUTS.plain)
   child('child/loads-after-parent', { query: { child: 'late' }, actions: plain })
   child('child/loads-before-parent', { query: {}, parentLate: true, actions: plain })

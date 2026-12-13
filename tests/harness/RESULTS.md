@@ -21,10 +21,10 @@ Each stage reads "height/needed: verdict", in CSS pixels, with a tolerance of 2.
 | `control/framed-same-origin` | loaded 250/250: sized | none | - | - |
 | `control/framed-cross-origin` | loaded 250/250: sized | none | - | - |
 | `framing/allow/fixed` | loaded 250/400: clipped | none | - | - |
-| `framing/allow/native` | loaded 400/400: sized | 1 (250px), 22ms | - | - |
+| `framing/allow/native` | loaded 400/400: sized | 1 (250px), 16ms | - | - |
 | `framing/allow/core` | loaded 150/400: clipped | none | - | - |
 | `framing/csp-parent/fixed` | loaded 250/400: clipped | none | - | - |
-| `framing/csp-parent/native` | loaded 400/400: sized | 1 (250px), 12ms | - | - |
+| `framing/csp-parent/native` | loaded 400/400: sized | 1 (250px), 16ms | - | - |
 | `framing/csp-parent/core` | loaded 150/400: clipped | none | - | - |
 | `framing/xfo/fixed` | loaded 250/400: empty | none | - | - |
 | `framing/xfo/native` | loaded 150/400: empty | none | - | - |
@@ -36,89 +36,89 @@ Each stage reads "height/needed: verdict", in CSS pixels, with a tolerance of 2.
 | `native/same/meta-none/request-1` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/same/meta-bare/request-0` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/same/meta-bare/request-1` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
-| `native/same/meta-star/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 25ms; none; none | - | - |
-| `native/same/meta-star/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 26ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
-| `native/same/meta-parent/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 30ms; none; none | - | - |
-| `native/same/meta-parent/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 18ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
+| `native/same/meta-star/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 15ms; none; none | - | - |
+| `native/same/meta-star/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 32ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
+| `native/same/meta-parent/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 14ms; none; none | - | - |
+| `native/same/meta-parent/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 15ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
 | `native/same/meta-other/request-0` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/same/meta-other/request-1` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/cross/meta-none/request-0` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/cross/meta-none/request-1` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/cross/meta-bare/request-0` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/cross/meta-bare/request-1` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
-| `native/cross/meta-star/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 33ms; none; none | - | - |
-| `native/cross/meta-star/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 25ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
-| `native/cross/meta-parent/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 10ms; none; none | - | - |
-| `native/cross/meta-parent/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 19ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
+| `native/cross/meta-star/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 32ms; none; none | - | - |
+| `native/cross/meta-star/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 14ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
+| `native/cross/meta-parent/request-0` | loaded 400/400: sized; grow 400/700: clipped; shrink 400/400: sized | 1 (250px), 15ms; none; none | - | - |
+| `native/cross/meta-parent/request-1` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 15ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
 | `native/cross/meta-other/request-0` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `native/cross/meta-other/request-1` | loaded 150/400: clipped; grow 150/700: clipped; shrink 150/400: clipped | none; none; none | - | - |
 | `override/native+attr` | loaded 250/400: clipped; grow 250/700: clipped; shrink 250/400: clipped | none; none; none | - | - |
 | `override/native+css` | loaded 250/400: clipped; grow 250/700: clipped; shrink 250/400: clipped | none; none; none | - | - |
-| `override/native+script` | loaded 250/400: clipped; grow 250/700: clipped; shrink 250/400: clipped | 1 (100px), 18ms; none; none | - | - |
-| `layout/plain/native` | loaded 400/400: sized | 1 (250px), 10ms | - | - |
-| `layout/plain/core` | loaded 400/400: sized | 1 (250px), 18ms | - | answered |
-| `layout/body-height-100/native` | loaded 400/400: sized | 1 (250px), 10ms | - | - |
-| `layout/body-height-100/core` | loaded 400/400: sized | 1 (250px), 25ms | - | answered |
-| `layout/absolute/native` | loaded 700/700: sized | 1 (550px), 13ms | - | - |
-| `layout/absolute/core` | loaded 700/700: sized | 1 (550px), 27ms | - | answered |
-| `layout/floated/native` | loaded 500/500: sized | 1 (350px), 18ms | - | - |
-| `layout/floated/core` | loaded 500/500: sized | 1 (350px), 24ms | - | answered |
-| `layout/fixed-footer/native` | loaded 400/400: sized | 1 (250px), 14ms | - | - |
-| `layout/fixed-footer/core` | loaded 400/400: sized | 1 (250px), 25ms | - | answered |
-| `layout/sticky-footer/native` | loaded 440/440: sized | 1 (290px), 22ms | - | - |
-| `layout/sticky-footer/core` | loaded 440/440: sized | 1 (290px), 34ms | - | answered |
-| `layout/sticky-footer-full-height/native` | loaded 348/356: clipped | 1 (198px), 38ms | - | - |
-| `layout/sticky-footer-full-height/core` | loaded 356/356: sized | 1 (206px), 42ms | - | answered |
-| `layout/collapsing-margins/native` | loaded 180/180: sized | 1 (30px), 18ms | - | - |
-| `layout/collapsing-margins/core` | loaded 180/180: sized | 1 (30px), 17ms | - | answered |
-| `layout/late-image/native` | loaded 500/500: sized | 2 (450px), 441ms | - | - |
-| `layout/late-image/core` | loaded 500/500: sized | 1 (350px), 430ms | - | answered |
-| `layout/wide/native` | loaded 300/312: clipped | 1 (150px), 25ms | - | - |
-| `layout/wide/core` | loaded 312/312: sized | 1 (162px), 25ms | - | answered |
-| `layout/late-font/native` | loaded 23/400: clipped | 1 (127px), 28ms | - | - |
-| `layout/late-font/core` | loaded 400/400: sized | 2 (504px), 436ms | - | answered |
-| `layout/zoomed/native` | loaded 600/600: sized | 1 (450px), 25ms | - | - |
-| `layout/zoomed/core` | loaded 600/600: sized | 1 (450px), 26ms | - | answered |
-| `layout/closed-details/native` | loaded 20/20: sized | 1 (130px), 25ms | - | - |
-| `layout/closed-details/core` | loaded 20/20: sized | 1 (130px), 13ms | - | answered |
-| `layout/viewport-min-height/native` | loaded 400/400: sized | 1 (250px), 19ms | - | - |
-| `layout/viewport-min-height/core` | loaded 400/400: sized | 1 (250px), 11ms | - | answered |
-| `layout/viewport-wrapper/native` | loaded 392/400: clipped | 1 (242px), 25ms | - | - |
-| `layout/viewport-wrapper/core` | loaded still changing at 10016/400: unsettled | 601 (9866px), 10020ms | - | answered |
-| `layout/viewport-handler/native` | loaded still changing at 1664/none: unsettled | 80 (1514px), 9946ms | - | - |
-| `layout/viewport-handler/core` | loaded still changing at 1664/none: unsettled | 80 (1514px), 9886ms | - | answered |
-| `layout/plain/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 54ms; 1 (300px), 9ms; 1 (300px), 4ms | - | answered |
-| `layout/body-height-100/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 25ms; 1 (300px), 8ms; 1 (300px), 5ms | - | answered |
-| `layout/absolute/child` | loaded 700/700: sized; grow 700/700: sized; shrink 700/700: sized | 1 (550px), 33ms; none; none | - | answered |
-| `layout/floated/child` | loaded 500/500: sized; grow 800/800: sized; shrink 500/500: sized | 1 (350px), 42ms; 1 (300px), 11ms; 1 (300px), 7ms | - | answered |
-| `layout/fixed-footer/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 34ms; 1 (300px), 11ms; 1 (300px), 13ms | - | answered |
-| `layout/sticky-footer/child` | loaded 440/440: sized; grow 740/740: sized; shrink 440/440: sized | 1 (290px), 29ms; 1 (300px), 13ms; 1 (300px), 6ms | - | answered |
-| `layout/sticky-footer-full-height/child` | loaded 356/356: sized; grow 656/656: sized; shrink 356/356: sized | 1 (206px), 28ms; 1 (300px), 5ms; 1 (300px), 16ms | - | answered |
-| `layout/collapsing-margins/child` | loaded 180/180: sized; grow 480/480: sized; shrink 180/180: sized | 1 (30px), 26ms; 1 (300px), 7ms; 1 (300px), 17ms | - | answered |
-| `layout/late-image/child` | loaded 500/500: sized; grow 800/800: sized; shrink 500/500: sized | 2 (450px), 467ms; 1 (300px), 10ms; 1 (300px), 13ms | - | answered > pending > answered |
-| `layout/wide/child` | loaded 312/312: sized; grow 612/612: sized; shrink 312/312: sized | 1 (162px), 26ms; 1 (300px), 10ms; 1 (300px), 14ms | - | answered |
-| `layout/late-font/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 2 (504px), 428ms; 1 (300px), 15ms; 1 (300px), 17ms | - | answered |
-| `layout/zoomed/child` | loaded 600/600: sized; grow 1050/1050: sized; shrink 600/600: sized | 1 (450px), 20ms; 1 (450px), 8ms; 1 (450px), 7ms | - | answered |
-| `layout/closed-details/child` | loaded 20/20: sized; grow 320/320: sized; shrink 20/20: sized | 1 (130px), 29ms; 1 (300px), 14ms; 1 (300px), 16ms | - | answered |
-| `layout/viewport-min-height/child` | loaded 400/400: sized | 1 (250px), 20ms | - | answered |
-| `layout/viewport-wrapper/child` | loaded still changing at 5200/400: unsettled | 301 (5050px), 10026ms | - | answered |
-| `layout/viewport-handler/child` | loaded still changing at 1536/none: unsettled | 72 (1386px), 9984ms | - | answered |
-| `child/loads-after-parent` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 555ms; 1 (300px), 3ms; 1 (300px), 15ms | - | answered |
-| `child/loads-before-parent` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 538ms; 1 (300px), 11ms; 1 (300px), 3ms | - | answered |
+| `override/native+script` | loaded 250/400: clipped; grow 250/700: clipped; shrink 250/400: clipped | 1 (100px), 15ms; none; none | - | - |
+| `layout/plain/native` | loaded 400/400: sized | 1 (250px), 15ms | - | - |
+| `layout/plain/core` | loaded 400/400: sized | 1 (250px), 16ms | - | answered |
+| `layout/body-height-100/native` | loaded 400/400: sized | 1 (250px), 15ms | - | - |
+| `layout/body-height-100/core` | loaded 400/400: sized | 1 (250px), 15ms | - | answered |
+| `layout/absolute/native` | loaded 700/700: sized | 1 (550px), 14ms | - | - |
+| `layout/absolute/core` | loaded 700/700: sized | 1 (550px), 14ms | - | answered |
+| `layout/floated/native` | loaded 500/500: sized | 1 (350px), 15ms | - | - |
+| `layout/floated/core` | loaded 500/500: sized | 1 (350px), 16ms | - | answered |
+| `layout/fixed-footer/native` | loaded 400/400: sized | 1 (250px), 15ms | - | - |
+| `layout/fixed-footer/core` | loaded 400/400: sized | 1 (250px), 16ms | - | answered |
+| `layout/sticky-footer/native` | loaded 440/440: sized | 1 (290px), 14ms | - | - |
+| `layout/sticky-footer/core` | loaded 440/440: sized | 1 (290px), 15ms | - | answered |
+| `layout/sticky-footer-full-height/native` | loaded 348/356: clipped | 1 (198px), 13ms | - | - |
+| `layout/sticky-footer-full-height/core` | loaded 356/356: sized | 1 (206px), 15ms | - | answered |
+| `layout/collapsing-margins/native` | loaded 180/180: sized | 1 (30px), 14ms | - | - |
+| `layout/collapsing-margins/core` | loaded 180/180: sized | 1 (30px), 15ms | - | answered |
+| `layout/late-image/native` | loaded 500/500: sized | 2 (450px), 433ms | - | - |
+| `layout/late-image/core` | loaded 500/500: sized | 1 (350px), 457ms | - | answered |
+| `layout/wide/native` | loaded 300/312: clipped | 1 (150px), 28ms | - | - |
+| `layout/wide/core` | loaded 312/312: sized | 1 (162px), 15ms | - | answered |
+| `layout/late-font/native` | loaded 23/400: clipped | 1 (127px), 16ms | - | - |
+| `layout/late-font/core` | loaded 400/400: sized | 2 (504px), 427ms | - | answered |
+| `layout/zoomed/native` | loaded 600/600: sized | 1 (450px), 16ms | - | - |
+| `layout/zoomed/core` | loaded 600/600: sized | 1 (450px), 16ms | - | answered |
+| `layout/closed-details/native` | loaded 20/20: sized | 1 (130px), 16ms | - | - |
+| `layout/closed-details/core` | loaded 20/20: sized | 1 (130px), 16ms | - | answered |
+| `layout/viewport-min-height/native` | loaded 400/400: sized | 1 (250px), 14ms | - | - |
+| `layout/viewport-min-height/core` | loaded 400/400: sized | 1 (250px), 15ms | - | answered |
+| `layout/viewport-wrapper/native` | loaded 392/400: clipped | 1 (242px), 16ms | - | - |
+| `layout/viewport-wrapper/core` | loaded still changing at 9472/400: unsettled | 567 (9322px), 10013ms | - | answered |
+| `layout/viewport-handler/native` | loaded still changing at 1632/none: unsettled | 78 (1482px), 9968ms | - | - |
+| `layout/viewport-handler/core` | loaded still changing at 1632/none: unsettled | 78 (1482px), 9998ms | - | answered |
+| `layout/plain/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 33ms; 1 (300px), 19ms; 1 (300px), 19ms | - | answered |
+| `layout/body-height-100/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 33ms; 1 (300px), 18ms; 1 (300px), 19ms | - | answered |
+| `layout/absolute/child` | loaded 700/700: sized; grow 700/700: sized; shrink 700/700: sized | 1 (550px), 32ms; none; none | - | answered |
+| `layout/floated/child` | loaded 500/500: sized; grow 800/800: sized; shrink 500/500: sized | 1 (350px), 32ms; 1 (300px), 19ms; 1 (300px), 18ms | - | answered |
+| `layout/fixed-footer/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 32ms; 1 (300px), 19ms; 1 (300px), 19ms | - | answered |
+| `layout/sticky-footer/child` | loaded 440/440: sized; grow 740/740: sized; shrink 440/440: sized | 1 (290px), 15ms; 1 (300px), 18ms; 1 (300px), 18ms | - | answered |
+| `layout/sticky-footer-full-height/child` | loaded 356/356: sized; grow 656/656: sized; shrink 356/356: sized | 1 (206px), 15ms; 1 (300px), 18ms; 1 (300px), 19ms | - | answered |
+| `layout/collapsing-margins/child` | loaded 180/180: sized; grow 480/480: sized; shrink 180/180: sized | 1 (30px), 32ms; 1 (300px), 18ms; 1 (300px), 19ms | - | answered |
+| `layout/late-image/child` | loaded 500/500: sized; grow 800/800: sized; shrink 500/500: sized | 2 (450px), 440ms; 1 (300px), 18ms; 1 (300px), 18ms | - | answered > pending > answered |
+| `layout/wide/child` | loaded 312/312: sized; grow 612/612: sized; shrink 312/312: sized | 1 (162px), 16ms; 1 (300px), 18ms; 1 (300px), 18ms | - | answered |
+| `layout/late-font/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 2 (504px), 433ms; 1 (300px), 18ms; 1 (300px), 19ms | - | answered |
+| `layout/zoomed/child` | loaded 600/600: sized; grow 1050/1050: sized; shrink 600/600: sized | 1 (450px), 15ms; 1 (450px), 19ms; 1 (450px), 18ms | - | answered |
+| `layout/closed-details/child` | loaded 20/20: sized; grow 320/320: sized; shrink 20/20: sized | 1 (130px), 14ms; 1 (300px), 19ms; 1 (300px), 19ms | - | answered |
+| `layout/viewport-min-height/child` | loaded 400/400: sized | 1 (250px), 15ms | - | answered |
+| `layout/viewport-wrapper/child` | loaded still changing at 4928/400: unsettled | 284 (4778px), 9989ms | - | answered |
+| `layout/viewport-handler/child` | loaded still changing at 1472/none: unsettled | 68 (1322px), 9987ms | - | answered |
+| `child/loads-after-parent` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 534ms; 1 (300px), 19ms; 1 (300px), 19ms | - | answered |
+| `child/loads-before-parent` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 539ms; 1 (300px), 19ms; 1 (300px), 18ms | - | answered |
 | `child/other-parent-origin` | loaded 150/400: clipped | none | - | - |
-| `child/css-change` | loaded 400/400: sized; pad 700/700: sized; unpad 400/400: sized | 1 (250px), 27ms; 1 (300px), 7ms; 1 (300px), 9ms | - | answered |
-| `child/burst` | loaded 400/400: sized; burst 700/700: sized | 1 (250px), 29ms; 1 (300px), 14ms | - | answered |
-| `child/off-screen` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 24ms; 1 (300px), 797ms; 1 (300px), 1030ms | - | answered |
-| `steady/child` | loaded 700/700: sized | 11 (650px), 2026ms | - | answered |
-| `child/other-site` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 34ms; 1 (300px), 2ms; 1 (300px), 2ms | - | answered |
-| `option/meta` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 27ms; 1 (300px), 1ms; 1 (300px), 1ms | - | answered |
+| `child/css-change` | loaded 400/400: sized; pad 700/700: sized; unpad 400/400: sized | 1 (250px), 33ms; 1 (300px), 18ms; 1 (300px), 19ms | - | answered |
+| `child/burst` | loaded 400/400: sized; burst 700/700: sized | 1 (250px), 15ms; 1 (300px), 18ms | - | answered |
+| `child/off-screen` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 15ms; 1 (300px), 778ms; 1 (300px), 987ms | - | answered |
+| `steady/child` | loaded 700/700: sized | 11 (650px), 2035ms | - | answered |
+| `child/other-site` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 33ms; 1 (300px), 3ms; 1 (300px), 2ms | - | answered |
+| `option/meta` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 15ms; 1 (300px), 1ms; 1 (300px), 1ms | - | answered |
 | `option/no-opt-in-none` | loaded 250/250: sized | none | - | - |
 | `option/no-opt-in-other` | loaded 250/250: sized | none | - | - |
-| `option/child-script` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 30ms; 1 (300px), 13ms; 1 (300px), 7ms | - | answered |
-| `option/child-no-meta` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 19ms; 1 (300px), 14ms; 1 (300px), 6ms | - | answered |
-| `option/off-screen` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 19ms; 1 (300px), 1ms; 1 (300px), 1ms | - | answered |
-| `option/late-image` | loaded 500/500: sized | 2 (550px), 422ms | - | answered > pending > answered |
-| `steady/core` | loaded 700/700: sized | 11 (650px), 2016ms | - | answered |
+| `option/child-script` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 15ms; 1 (300px), 18ms; 1 (300px), 18ms | - | answered |
+| `option/child-no-meta` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 32ms; 1 (300px), 19ms; 1 (300px), 19ms | - | answered |
+| `option/off-screen` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (150px), 15ms; 1 (300px), 1ms; 1 (300px), 1ms | - | answered |
+| `option/late-image` | loaded 500/500: sized | 2 (550px), 443ms | - | answered > pending > answered |
+| `steady/core` | loaded 700/700: sized | 11 (650px), 2014ms | - | answered |
 | `steady/native` | loaded 100/700: clipped | 1 (50px), 15ms | - | - |
 | `option/host-page/1` | loaded 400/400: sized | none | - | - |
 | `option/host-page/2` | loaded 400/400: sized | none | - | - |
@@ -140,13 +140,13 @@ Each stage reads "height/needed: verdict", in CSS pixels, with a tolerance of 2.
 | `option/host-page/18` | loaded 400/400: sized | none | - | - |
 | `option/host-page/19` | loaded 400/400: sized | none | - | - |
 | `option/host-page/20` | loaded 400/400: sized | none | - | - |
-| `host-page/no-late-request/1` | loaded 250/400: clipped | none | - | - |
+| `host-page/no-late-request/1` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/2` | loaded 400/400: sized | none | - | - |
-| `host-page/no-late-request/3` | loaded 400/400: sized | none | - | - |
-| `host-page/no-late-request/4` | loaded 400/400: sized | none | - | - |
+| `host-page/no-late-request/3` | loaded 250/400: clipped | none | - | - |
+| `host-page/no-late-request/4` | loaded 250/400: clipped | none | - | - |
 | `host-page/no-late-request/5` | loaded 250/400: clipped | none | - | - |
 | `host-page/no-late-request/6` | loaded 250/400: clipped | none | - | - |
-| `host-page/no-late-request/7` | loaded 400/400: sized | none | - | - |
+| `host-page/no-late-request/7` | loaded 250/400: clipped | none | - | - |
 | `host-page/no-late-request/8` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/9` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/10` | loaded 400/400: sized | none | - | - |
@@ -154,32 +154,101 @@ Each stage reads "height/needed: verdict", in CSS pixels, with a tolerance of 2.
 | `host-page/no-late-request/12` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/13` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/14` | loaded 400/400: sized | none | - | - |
-| `host-page/no-late-request/15` | loaded 250/400: clipped | none | - | - |
+| `host-page/no-late-request/15` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/16` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/17` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/18` | loaded 400/400: sized | none | - | - |
-| `host-page/no-late-request/19` | loaded 250/400: clipped | none | - | - |
+| `host-page/no-late-request/19` | loaded 400/400: sized | none | - | - |
 | `host-page/no-late-request/20` | loaded 400/400: sized | none | - | - |
-| `steps/swap/core` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 27ms; 1 (440px), 2ms; 1 (440px), 1ms | 380 to 380; -60 to -60 | answered |
-| `steps/swap/native` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 25ms; 1 (440px), 1ms; 1 (440px), 1ms | 380 to 380; -60 to -60 | - |
-| `steps/swap/child` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 21ms; 1 (440px), 27ms; 1 (440px), 19ms | 380 to 380; -60 to -60 | answered |
-| `option/steps-swap` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (70px), 15ms; 1 (440px), 1ms; 1 (440px), 1ms | 380 to 380; -60 to -60 | answered |
-| `steps/reload/core` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 24ms; 1 (440px), 21ms; 1 (440px), 19ms | 380 to 380; -60 to -60 | answered > pending > answered > pending > answered |
-| `steps/reload/native` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 12ms; 1 (440px), 10ms; 1 (440px), 21ms | 380 to 380; -60 to -60 | - |
-| `steps/reload/child` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 26ms; 1 (440px), 23ms; 1 (440px), 19ms | 380 to 380; -60 to -60 | answered > pending > answered > pending > answered |
-| `option/steps-reload` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (70px), 11ms; 1 (440px), 20ms; 1 (440px), 14ms | 380 to 380; -60 to -60 | answered > pending > answered > pending > answered |
-| `reveal/steps-swap/on` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 18ms; 1 (440px), 31ms; 1 (440px), 9ms | -200 to 0; -200 to 0 | answered |
-| `reveal/steps-swap/off` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 30ms; 1 (440px), 27ms; 1 (440px), 4ms | -200 to -200; -200 to -200 | answered |
-| `reveal/steps-reload/on` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 28ms; 1 (440px), 23ms; 1 (440px), 22ms | -200 to 0; -200 to 0 | answered > pending > answered > pending > answered |
-| `reveal/steps-reload/off` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 12ms; 1 (440px), 24ms; 1 (440px), 14ms | -200 to -200; -200 to -200 | answered > pending > answered > pending > answered |
-| `size/small/core` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 9ms; 1 (300px), 1ms; 1 (300px), 1ms | - | answered |
-| `size/small/native` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 21ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
-| `size/small/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 26ms; 1 (300px), 9ms; 1 (300px), 4ms | - | answered |
-| `size/large/core` | loaded 15000/15000: sized; grow 15300/15300: sized; shrink 15000/15000: sized | 1 (14850px), 385ms; 1 (300px), 137ms; 1 (300px), 39ms | - | answered |
-| `size/large/native` | loaded 15000/15000: sized; grow 15300/15300: sized; shrink 15000/15000: sized | 1 (14850px), 164ms; 1 (300px), 69ms; 1 (300px), 8ms | - | - |
-| `size/large/child` | loaded 15000/15000: sized; grow 15300/15300: sized; shrink 15000/15000: sized | 1 (14850px), 262ms; 1 (300px), 179ms; 1 (300px), 73ms | - | answered |
-| `both/native-and-message-250` | loaded 250/400: clipped; grow 250/700: clipped; shrink 250/400: clipped | 1 (100px), 14ms; none; none | - | answered |
-| `both/native-and-message-900` | loaded 900/400: blank-space; grow 900/700: blank-space; shrink 900/400: blank-space | 1 (750px), 11ms; none; none | - | answered |
+| `case/wrapped-text/resizer` | loaded 900/900: sized; grow10 910/910: sized | 1 (750px), 21ms; 2 (250px), 20ms | - | answered |
+| `case/wrapped-text/child-script` | loaded 900/900: sized; grow10 910/910: sized | 2 (990px), 55ms; 2 (250px), 39ms | - | answered |
+| `case/wrapped-text-overlay/resizer` | loaded 900/900: sized; grow10 910/910: sized | 1 (750px), 19ms; 1 (10px), 4ms | - | answered |
+| `case/wrapped-text-overlay/child-script` | loaded 900/900: sized; grow10 910/910: sized | 1 (750px), 33ms; 1 (10px), 23ms | - | answered |
+| `case/square/resizer` | loaded 385/400: clipped | 1 (235px), 15ms | - | answered |
+| `case/square/child-script` | loaded 385/400: clipped | 1 (235px), 15ms | - | answered |
+| `case/square-overlay/resizer` | loaded 400/400: sized | 1 (250px), 16ms | - | answered |
+| `case/square-overlay/child-script` | loaded 400/400: sized | 1 (250px), 15ms | - | answered |
+| `case/full-height/rule/resizer` | loaded 400/400: sized; rule 400/700: clipped; touch 700/700: sized | 1 (250px), 15ms; none; 1 (300px), 1ms | - | answered |
+| `case/full-height/rule/child-script` | loaded 400/400: sized; rule 400/700: clipped; touch 700/700: sized | 1 (250px), 14ms; none; 1 (300px), 19ms | - | answered |
+| `case/full-height/shadow/resizer` | loaded 400/400: sized; shadow 400/700: clipped; touch 700/700: sized | 1 (250px), 15ms; none; 1 (300px), 1ms | - | answered |
+| `case/full-height/shadow/child-script` | loaded 400/400: sized; shadow 400/700: clipped; touch 700/700: sized | 1 (250px), 26ms; none; 1 (300px), 19ms | - | answered |
+| `case/auto-height/rule/resizer` | loaded 400/400: sized; rule 700/700: sized; touch 700/700: sized | 1 (250px), 16ms; 1 (300px), 18ms; none | - | answered |
+| `case/auto-height/rule/child-script` | loaded 400/400: sized; rule 700/700: sized; touch 700/700: sized | 1 (250px), 14ms; 1 (300px), 36ms; none | - | answered |
+| `case/auto-height/shadow/resizer` | loaded 400/400: sized; shadow 700/700: sized; touch 700/700: sized | 1 (250px), 15ms; 1 (300px), 19ms; none | - | answered |
+| `case/auto-height/shadow/child-script` | loaded 400/400: sized; shadow 700/700: sized; touch 700/700: sized | 1 (250px), 15ms; 1 (300px), 36ms; none | - | answered |
+| `steps/swap/core` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 1ms; 1 (440px), 1ms | 380 to 380; -60 to -60 | answered |
+| `steps/swap/native` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 16ms; 1 (440px), 1ms; 1 (440px), 0ms | 380 to 380; -60 to -60 | - |
+| `steps/swap/child` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 19ms; 1 (440px), 18ms | 380 to 380; -60 to -60 | answered |
+| `option/steps-swap` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (70px), 16ms; 1 (440px), 1ms; 1 (440px), 1ms | 380 to 380; -60 to -60 | answered |
+| `steps/reload/core` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 19ms; 1 (440px), 18ms | 380 to 380; -60 to -60 | answered > pending > answered > pending > answered |
+| `steps/reload/native` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 18ms; 1 (440px), 18ms | 380 to 380; -60 to -60 | - |
+| `steps/reload/child` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 33ms; 1 (440px), 18ms; 1 (440px), 19ms | 380 to 380; -60 to -60 | answered > pending > answered > pending > answered |
+| `option/steps-reload` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (70px), 15ms; 1 (440px), 18ms; 1 (440px), 18ms | 380 to 380; -60 to -60 | answered > pending > answered > pending > answered |
+| `reveal/steps-swap/on` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 18ms; 1 (440px), 18ms | -200 to 0; -200 to 0 | answered |
+| `reveal/steps-swap/off` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 33ms; 1 (440px), 18ms; 1 (440px), 18ms | -200 to -200; -200 to -200 | answered |
+| `reveal/steps-reload/on` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 19ms; 1 (440px), 18ms | -200 to 0; -200 to 0 | answered > pending > answered > pending > answered |
+| `reveal/steps-reload/off` | loaded 320/320: sized; next 760/760: sized; back 320/320: sized | 1 (170px), 15ms; 1 (440px), 18ms; 1 (440px), 19ms | -200 to -200; -200 to -200 | answered > pending > answered > pending > answered |
+| `size/small/core` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 16ms; 1 (300px), 1ms; 1 (300px), 1ms | - | answered |
+| `size/small/native` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 15ms; 1 (300px), 1ms; 1 (300px), 1ms | - | - |
+| `size/small/child` | loaded 400/400: sized; grow 700/700: sized; shrink 400/400: sized | 1 (250px), 15ms; 1 (300px), 18ms; 1 (300px), 19ms | - | answered |
+| `size/large/core` | loaded 15000/15000: sized; grow 15300/15300: sized; shrink 15000/15000: sized | 1 (14850px), 266ms; 1 (300px), 92ms; 1 (300px), 35ms | - | answered |
+| `size/large/native` | loaded 15000/15000: sized; grow 15300/15300: sized; shrink 15000/15000: sized | 1 (14850px), 112ms; 1 (300px), 66ms; 1 (300px), 7ms | - | - |
+| `size/large/child` | loaded 15000/15000: sized; grow 15300/15300: sized; shrink 15000/15000: sized | 1 (14850px), 261ms; 1 (300px), 197ms; 1 (300px), 84ms | - | answered |
+| `both/native-and-message-250` | loaded 250/400: clipped; grow 250/700: clipped; shrink 250/400: clipped | 1 (100px), 21ms; none; none | - | answered |
+| `both/native-and-message-900` | loaded 900/400: blank-space; grow 900/700: blank-space; shrink 900/400: blank-space | 1 (750px), 15ms; none; none | - | answered |
+
+## Scrollbars and full-height bodies
+
+The cases of #23, in a frame 400px wide that starts 150px tall, by the resizer on the same origin and by the child script from another. They are recorded and not required. "Rendered heights" is each new height the frame was rendered at during the stage, and "page width" the width the page had for its content at the end, which is under 400 where a scrollbar takes room. `rule` adds a style rule that shows 300px, and `shadow` adds 300px inside a shadow root; neither changes a node or attribute of the page. `touch` then changes an attribute.
+
+| Run | Stage | Needed | Rendered heights | Height | Page width | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| `case/wrapped-text/resizer` | loaded | 900 | 900 | 900 | 400 | sized |
+| `case/wrapped-text/resizer` | grow10 | 910 | 1030, 910 | 910 | 400 | sized |
+| `case/wrapped-text/child-script` | loaded | 900 | 1020, 900 | 900 | 400 | sized |
+| `case/wrapped-text/child-script` | grow10 | 910 | 1030, 910 | 910 | 400 | sized |
+| `case/wrapped-text-overlay/resizer` | loaded | 900 | 900 | 900 | 400 | sized |
+| `case/wrapped-text-overlay/resizer` | grow10 | 910 | 910 | 910 | 400 | sized |
+| `case/wrapped-text-overlay/child-script` | loaded | 900 | 900 | 900 | 400 | sized |
+| `case/wrapped-text-overlay/child-script` | grow10 | 910 | 910 | 910 | 400 | sized |
+| `case/square/resizer` | loaded | 400 | 385 | 385 | 385 | clipped |
+| `case/square/child-script` | loaded | 400 | 385 | 385 | 385 | clipped |
+| `case/square-overlay/resizer` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/square-overlay/child-script` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/full-height/rule/resizer` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/full-height/rule/resizer` | rule | 700 | no change | 400 | 400 | clipped |
+| `case/full-height/rule/resizer` | touch | 700 | 700 | 700 | 400 | sized |
+| `case/full-height/rule/child-script` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/full-height/rule/child-script` | rule | 700 | no change | 400 | 400 | clipped |
+| `case/full-height/rule/child-script` | touch | 700 | 700 | 700 | 400 | sized |
+| `case/full-height/shadow/resizer` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/full-height/shadow/resizer` | shadow | 700 | no change | 400 | 400 | clipped |
+| `case/full-height/shadow/resizer` | touch | 700 | 700 | 700 | 400 | sized |
+| `case/full-height/shadow/child-script` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/full-height/shadow/child-script` | shadow | 700 | no change | 400 | 400 | clipped |
+| `case/full-height/shadow/child-script` | touch | 700 | 700 | 700 | 400 | sized |
+| `case/auto-height/rule/resizer` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/auto-height/rule/resizer` | rule | 700 | 700 | 700 | 400 | sized |
+| `case/auto-height/rule/resizer` | touch | 700 | no change | 700 | 400 | sized |
+| `case/auto-height/rule/child-script` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/auto-height/rule/child-script` | rule | 700 | 700 | 700 | 400 | sized |
+| `case/auto-height/rule/child-script` | touch | 700 | no change | 700 | 400 | sized |
+| `case/auto-height/shadow/resizer` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/auto-height/shadow/resizer` | shadow | 700 | 700 | 700 | 400 | sized |
+| `case/auto-height/shadow/resizer` | touch | 700 | no change | 700 | 400 | sized |
+| `case/auto-height/shadow/child-script` | loaded | 400 | 400 | 400 | 400 | sized |
+| `case/auto-height/shadow/child-script` | shadow | 700 | 700 | 700 | 400 | sized |
+| `case/auto-height/shadow/child-script` | touch | 700 | no change | 700 | 400 | sized |
+
+## Cost of observing more boxes
+
+The large page, same origin, with the resizer attached and a further `ResizeObserver` in the framed page over no box, each child of `body` or every element in it. Medians of five rounds that take the three in turn. "Start" is the time until the observer's first report. An observer that also followed added and removed elements is not measured.
+
+| Observed | Boxes | Start, ms | HTML change, ms | CSS change, ms |
+| --- | --- | --- | --- | --- |
+| none | 0 | 0 | 118.6 | 122.4 |
+| children | 5008 | 5 | 153.8 | 129.2 |
+| all | 20009 | 15.2 | 131 | 176.1 |
 
 ## Height readings by layout
 
@@ -210,8 +279,8 @@ All of these are same-origin frames. One measurement is the resizer's content wa
 
 | Page | Elements | One measurement, ms | Resizer, HTML change, ms | Resizer, CSS change, ms | Native, HTML change, ms | Native, CSS change, ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| small | 8 | 0.1 | 7.5 | 7.5 | 6.7 | 9.5 |
-| large | 20007 | 57.9 | 104 | 116.8 | 126.4 | 124.5 |
+| small | 8 | 0 | 18.2 | 18.1 | 17.8 | 17.8 |
+| large | 20007 | 55.2 | 117.4 | 141.2 | 95.2 | 71.9 |
 
 ## Cost of the child script
 
@@ -219,7 +288,7 @@ Frames from another origin, timed from the message that asks the form for a chan
 
 | Page | Form | HTML change, arrived, ms | HTML change, rendered, ms | CSS change, arrived, ms | CSS change, rendered, ms |
 | --- | --- | --- | --- | --- | --- |
-| small | another port | 10.2 | 26.7 | 11.1 | 27.7 |
-| small | another site | 1.5 | 11.1 | 1.6 | 10.3 |
-| large | another port | 142.2 | 254.7 | 173.2 | 315.5 |
-| large | another site | 118.6 | 131 | 90.1 | 102.6 |
+| small | another port | 18.4 | 35.6 | 18.3 | 36.3 |
+| small | another site | 1.3 | 18 | 1.2 | 18.2 |
+| large | another port | 102.1 | 175.7 | 103.4 | 183.6 |
+| large | another site | 99.8 | 105.9 | 87.9 | 88.5 |

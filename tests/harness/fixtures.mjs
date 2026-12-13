@@ -71,6 +71,33 @@ export const LAYOUTS = {
   },
 }
 
+// Three hundred 40px boxes that wrap as text does: 30 rows of ten in 400px, and more rows in anything narrower.
+const WRAPPED = `<div style="font-size:0;line-height:0">${'<span style="display:inline-block;width:40px;height:30px;vertical-align:top"></span>'.repeat(300)}</div>`
+const SQUARE = '<div style="width:100%;aspect-ratio:1"></div>'
+const SCROLLBARS = '::-webkit-scrollbar{width:15px;height:15px}'
+// Scrollbars that take no room, as overlay scrollbars do not.
+const OVERLAY = 'html{scrollbar-width:none}'
+// 300px that a style rule or a shadow root can add without changing any node of the page.
+const HIDDEN =
+  `${block(400)}<div id="more"></div><div id="host"></div><script>host.attachShadow({mode:'open'})</script>`
+const hidden = (full) => ({
+  needed: 400,
+  style: `${full ? 'html,body{height:100%}' : ''}${OVERLAY}#more{display:none;height:300px}`,
+  body: HIDDEN,
+})
+
+/**
+ * The cases where a scrollbar or a full-height body hides a change (#23). They are recorded and not required.
+ */
+export const CASES = {
+  'wrapped-text': { needed: 900, style: SCROLLBARS, body: WRAPPED },
+  'wrapped-text-overlay': { needed: 900, style: OVERLAY, body: WRAPPED },
+  square: { needed: 400, style: SCROLLBARS, body: SQUARE },
+  'square-overlay': { needed: 400, style: OVERLAY, body: SQUARE },
+  'full-height': hidden(true),
+  'auto-height': hidden(false),
+}
+
 /** An ordinary page that grows in equal steps for its own reasons: ten 60px rows, one every 200ms. */
 const STEADY = {
   needed: 700,
@@ -131,6 +158,13 @@ addEventListener('message', async (event) => {
   } else if (act === 'css50') {
     document.body.style.paddingBottom = (parseFloat(document.body.style.paddingBottom || '0') + 50) + 'px'
   }
+  else if (act === 'grow10') {
+    document.body.append(Object.assign(document.createElement('div'), { style: 'height:10px' }))
+  } else if (act === 'rule') document.styleSheets[0].insertRule('#more{display:block}', document.styleSheets[0].cssRules.length)
+  else if (act === 'shadow') {
+    byId('host').shadowRoot.append(Object.assign(document.createElement('div'), { style: 'height:300px' }))
+  } else if (act === 'touch') document.body.dataset.touched = '1'
+  else if (act === 'width') return parent.postMessage({ width: document.documentElement.clientWidth }, '*')
   else if (act === 'next' || act === 'back') {
     if (${JSON.stringify(mode)} === 'reload') {
       const to = new URL(location.href)
@@ -202,6 +236,7 @@ export function formPage(query, parentOrigin) {
     }
   } else if (query.get('size') === 'large') content = large()
   else if (query.get('layout') === 'steady') content = STEADY
+  else if (query.get('case')) content = CASES[query.get('case')]
   else content = LAYOUTS[query.get('layout') || 'plain']
 
   const post = query.get('post') ? poster(Number(query.get('post'))) : ''

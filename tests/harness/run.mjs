@@ -135,7 +135,7 @@ function close() {
   }
 }
 
-const limit = setTimeout(() => finish({ error: 'the browser posted no results within 15 minutes' }), 900000)
+const limit = setTimeout(() => finish({ error: 'the browser posted no results within 20 minutes' }), 1200000)
 const results = await finished
 clearTimeout(limit)
 close()

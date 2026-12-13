@@ -19,6 +19,7 @@ Each switch is crossed with the switches it can interact with, not with every ot
 | Layout | the fixtures in `fixtures.mjs` | `frame-sizing` cross origin, the resizer same origin, the child script with growth and shrinking |
 | Multi-step | steps swapped on one page, steps that reload | the resizer same origin, native, the child script |
 | The resizer's `nativeSizing` option | opted in, not opted in, with the child script, off the screen, steps | another origin, over a starting height of 250px |
+| A scrollbar or a full-height body | wrapped boxes, a full-width square, and 300px added by a style rule or inside a shadow root, with and without scrollbars that take room, and with and without a full-height body | the resizer, same origin, and the child script |
 | A host page of its own | a form from another site in the page's HTML, 20 times with the form asking again after load and 20 times without | the resizer's `nativeSizing` |
 | Bringing into view | steps swapped and reloaded, with the form asking at each | the resizer's `bringIntoView` on, and off as the control |
 | Page size | 8 elements, about 20,000 | the resizer same origin, native, the child script on the parent's site and on another |
@@ -58,6 +59,13 @@ The budget for the child script, set from these figures on this machine before i
 Browser zoom is not measured; the zoom fixture uses CSS `zoom`.
 
 **What happens when native sizing and a message source act on one frame?** The source wins. The resizer applies a message as an explicit height, which overrides `frame-sizing`: the frame stayed at the message's 250px or 900px while the page needed 400px and then 700px.
+
+**What do a scrollbar and a full-height body hide?** See the `case/` table; which of these to handle is #35.
+
+- Wrapped content in a frame still too short has a scrollbar, is measured narrower, and the frame is first given more than it needs: 1030px before 910px after a 10px addition. With scrollbars that take no room it went to 910px at once.
+- A full-width square settled at 385px in a 400px frame, with an unused scrollbar. With scrollbars that take no room it reached 400px.
+- Under `html, body { height: 100% }` with scrollbars that take no room, 300px shown by a style rule or added in a shadow root was not seen until an attribute changed. Without the full height it was seen. The rule stands for a `:hover` rule, which a script cannot set off.
+- Observing 5008 or 20009 boxes of the large page took about 5 to 20ms to start. The time from a change to the frame's new height moved by about 30 to 50ms between the three, in an order that differed from run to run, so the added cost was not separated from the variation. Neither change resizes an observed box, so this is the cost of observing and not of reporting.
 
 ## Multi-step forms
 

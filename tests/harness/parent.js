@@ -2,7 +2,7 @@
 // sees and posts the whole set back to the runner.
 import { resize } from '/dist/uams-iframe-resizer.esm.js'
 import { measureHeight } from '/src/measure.js'
-import { LAYOUTS, STEPS } from '/harness/fixtures.mjs'
+import { CASES, LAYOUTS, STEPS } from '/harness/fixtures.mjs'
 import { shift } from '/harness/evaluate.mjs'
 
 const { formOrigin, siteOrigin } = await (await fetch('/harness/config')).json()
@@ -130,6 +130,19 @@ function inView(frame) {
   return top >= around.top - 1 && top < around.bottom
 }
 
+/** The width the framed page has for its content, which is narrower than the frame where a scrollbar takes room. */
+function formWidth(frame) {
+  return new Promise((done) => {
+    const heard = (event) => {
+      if (event.source !== frame.contentWindow || typeof event.data?.width !== 'number') return
+      removeEventListener('message', heard)
+      done(event.data.width)
+    }
+    addEventListener('message', heard)
+    tell(frame, 'width')
+  })
+}
+
 /**
  * Loads a host page of its own, with the form in its HTML and the resizer started by its script, which a frame
  * added by this page does not reproduce. Read once, after the resizer's try that follows a late request.
@@ -159,6 +172,8 @@ async function run(scenario) {
     states,
     stages: [{ name: 'loaded', needed: scenario.needed, ...first }],
   }
+  const heights = (since) => recording.rendered.slice(1).filter((entry) => entry.at >= since).map((entry) => Math.round(entry.height))
+  if (scenario.case) Object.assign(result.stages[0], { heights: heights(started), width: await formWidth(frame) })
   for (const action of scenario.actions || []) {
     let topBefore
     if (scenario.query.steps) {
@@ -179,6 +194,7 @@ async function run(scenario) {
     const after = await settle(recording, since, scenario.offscreen ? { quiet: 2000 } : {})
     removeEventListener('message', count)
     result.stages.push({
+      ...(scenario.case ? { heights: heights(since), width: await formWidth(frame) } : {}),
       name: action.do,
       needed: action.needed,
       ...after,
@@ -282,6 +298,24 @@ function scenarios() {
   // loaded, and recorded without that request, which shows whether the browser still loses it.
   for (let i = 1; i <= 20; i += 1) add(`option/host-page/${i}`, { page: true, needed: 400, query: { late: '1000' } })
   for (let i = 1; i <= 20; i += 1) add(`host-page/no-late-request/${i}`, { page: true, needed: 400, query: {} })
+  // Where a scrollbar or a full-height body hides a change, by the resizer and by the child script.
+  for (const [name, fixture] of Object.entries(CASES)) {
+    const changes = name.startsWith('wrapped')
+      ? [[{ do: 'grow10', needed: 910 }]]
+      : name.startsWith('square')
+        ? [[]]
+        : // Each change on its own page, then an ordinary change of an attribute.
+          ['rule', 'shadow'].map((act) => [
+            { do: act, needed: 700 },
+            { do: 'touch', needed: 700 },
+          ])
+    for (const actions of changes) {
+      const id = `case/${name}${actions.length > 1 ? `/${actions[0].do}` : ''}`
+      const rest = { case: true, sizing: 'core', needed: fixture.needed, actions }
+      add(`${id}/resizer`, { ...rest, origin: 'same', query: { case: name } })
+      add(`${id}/child-script`, { ...rest, query: { case: name, child: '1' } })
+    }
+  }
   const steps = [
     { do: 'next', needed: STEPS.two },
     { do: 'back', needed: STEPS.one },
@@ -473,6 +507,7 @@ async function cost(size) {
     }
     handle?.destroy()
   }
+  if (size === 'large') Object.assign(result, await observing(size))
   // `port` is a form on another port, which shares the parent's process, and `site` one on another site.
   for (const [name, origin] of [
     ['port', formOrigin],
@@ -495,6 +530,48 @@ async function cost(size) {
     handle?.destroy()
   }
   return result
+}
+
+/**
+ * What it costs a large page to observe more boxes than `html` and `body`: the time to start observing, and
+ * then the time from a change to the rendered height, with each set observed in turn over five rounds.
+ */
+async function observing(size) {
+  const { frame, handle, recording } = await frameForm({ sizing: 'core', origin: location.origin, query: { size } })
+  await sleep(1000)
+  recording.stop()
+  const doc = frame.contentDocument
+  const sets = {
+    none: () => [],
+    children: () => [...doc.body.children],
+    all: () => [...doc.body.getElementsByTagName('*')],
+  }
+  const times = {}
+  const note = (key, value) => (times[key] ??= []).push(value)
+  for (let i = 0; i < 5; i += 1) {
+    for (const [name, list] of Object.entries(sets)) {
+      const targets = list()
+      let delivered
+      const observer = new frame.contentWindow.ResizeObserver(() => delivered?.())
+      const start = performance.now()
+      if (targets.length) {
+        await new Promise((done) => {
+          delivered = done
+          for (const target of targets) observer.observe(target)
+        })
+      }
+      note(`${name}.start`, performance.now() - start)
+      note(`${name}.boxes`, targets.length)
+      await sleep(200)
+      for (const kind of ['html', 'css']) {
+        note(`${name}.${kind}`, await latency(frame, kind, false))
+        await sleep(200)
+      }
+      observer.disconnect()
+    }
+  }
+  handle.destroy()
+  return { observing: Object.fromEntries(Object.entries(times).map(([key, values]) => [key, median(values)])) }
 }
 
 const results = { native, userAgent: navigator.userAgent, runs: [], readings: [], cost: [] }

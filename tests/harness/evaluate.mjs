@@ -114,7 +114,11 @@ export function childFailures(runs, viewport) {
 /** The runs a page that grows with its frame, or only appears to, must be sized in. */
 export const PROBE_RUNS = ['viewport-wrapper', 'viewport-min-height']
   .flatMap((layout) => [`layout/${layout}/core`, `layout/${layout}/child`])
-  .concat('grow/viewport-wrapper/resizer', 'grow/viewport-wrapper/child-script', 'grow/viewport-wrapper/other-site')
+  .concat(
+    ['grow/viewport-wrapper', 'shrink/wrapper-content', 'shrink/wrapper-content-margin'].flatMap((id) =>
+      ['resizer', 'child-script', 'other-site'].map((source) => `${id}/${source}`),
+    ),
+  )
 
 /**
  * @param {{ id: string, framed: boolean, stages: { name: string, height: number, needed: number }[] }[]} runs

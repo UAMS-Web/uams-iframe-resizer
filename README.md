@@ -94,6 +94,8 @@ The form's own content security policy must allow the script (`script-src`). The
 
 A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment, and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. From then on the page is measured that way. Content added to such a page is followed the same way.
 
+Inside a full-height wrapper, content that shrinks leaves the page's height as it was. Both scripts also watch how low the text and empty boxes reach: where that moves up and the height does not, the frame is checked the same way.
+
 | Point | Behavior |
 | --- | --- |
 | Ordinary pages | Never probed where the content fits the frame it asked for. Real growth that lands just as the frame is resized is probed once. |
@@ -102,7 +104,7 @@ A page sized from the viewport, such as a `height: 100%` wrapper inside a body w
 | A page sized only from the viewport, such as a full-height map | Settles near the starting height. |
 | A part sized from the viewport beside other content, such as a full-height banner above a form | The frame is given the starting height plus the other content. The banner then fills that frame, and what is below it scrolls inside. |
 | Not caught | A page that answers a resize later, such as a `resize` handler on a timer that sets a height from `innerHeight`. It climbs to `maxHeight`. Size such a page from its content, or set a lower `maxHeight`. |
-| Content removed from such a page | Followed where the height read from the page changes. Content removed from inside a full-height wrapper leaves that height as it was, so the frame stays as tall until something else changes it. |
+| Content removed from inside a full-height wrapper | Followed where the lowest text or empty box moves up. Not where something as tall as the frame stays at the bottom, such as an empty full-height background, or where the content shrinks while the frame itself is getting shorter, as during a CSS transition on the frame's height. A page that does not follow its frame is probed once at most for content moving up, and keeps its height. A page that does follow it is probed again only when content reaches higher than any that changed nothing. |
 | An older script on one side | A child script or parent script from 0.4.0 or earlier probes nothing and behaves as before. |
 
 ## Bringing a frame into view

@@ -118,9 +118,20 @@ export function followHeight(doc, scheduler, report, probe) {
   /** @type {string | undefined} A height and frame height already accounted for. */
   let settled
   let failed = 0
+  /** @type {number | undefined} How low the content reached at the measurement before this one. */
+  let before
+  /** The frame's height at that measurement. */
+  let beforeFrame = 0
+  /** Whether the content has moved up with nothing yet to show what that did to the height it needs. */
+  let moved = false
+  /** How high the content has been found to reach with nothing to change for it. */
+  let quiet = Infinity
+  /** Whether a probe has shown that the page does not grow with its frame, which holds for the document. */
+  let fixed = false
+  const seen = { bottom: 0 }
 
   function read() {
-    const height = measureHeight(doc)
+    const height = measureHeight(doc, seen)
     // Zero means nothing to measure, and stays zero.
     return height && height + scrollbarHeight(doc)
   }
@@ -142,6 +153,18 @@ export function followHeight(doc, scheduler, report, probe) {
     const frame = view.innerHeight
     const over = height > frame + 1
     const key = `${height}:${frame}`
+    // A frame that got shorter moves what hangs from its bottom, which says nothing about the content.
+    if (before !== undefined && frame >= beforeFrame - 1 && seen.bottom < before - 1) moved = true
+    before = seen.bottom
+    beforeFrame = frame
+    // A wrapper as tall as the frame hides that what is inside it has moved up, and only a probe can then tell.
+    // A shorter height says what the page needs. So does a taller one, unless the page grows with its frame,
+    // where a margin around the wrapper makes it taller than the frame whatever is inside.
+    if (height < frame - 1 || (!follows && height > frame + 1)) {
+      moved = false
+      quiet = Infinity
+    }
+    const hidden = moved && (follows || !fixed) && seen.bottom < quiet - 1
     if (asked && Math.abs(frame - asked.height) <= 1) {
       const { probed } = asked
       asked = undefined
@@ -150,8 +173,15 @@ export function followHeight(doc, scheduler, report, probe) {
         else check(height)
         return
       }
+    }
+    if (hidden) {
+      check(height)
+      return
     } else if (follows && over) {
       if (key !== settled) check(height)
+      return
+    } else if (follows && asked && height >= frame - 1) {
+      // The height read is only the frame's own, which the one asked for has yet to replace.
       return
     }
     send(height)
@@ -169,6 +199,7 @@ export function followHeight(doc, scheduler, report, probe) {
       // page, and also works where the frame is held at a height and cannot be made taller.
       if (!follows && (await change('taller')) && view.innerHeight - frame >= PROBE_BY - 1) {
         follows = read() - height >= PROBE_BY - 2
+        fixed = !follows
       }
       if (follows) {
         probed = await change('start')
@@ -185,7 +216,14 @@ export function followHeight(doc, scheduler, report, probe) {
       if (probed || failed >= PROBE_TRIES) {
         settled = `${height}:${frame}`
         failed = 0
+        moved = false
+        // Content that only moves about, as in a carousel, is not probed again until it reaches higher.
+        // The height already asked for changes nothing either, as for a frame held at its tallest.
+        quiet = probed && (result === last || Math.abs(result - frame) <= 1) ? (before ?? Infinity) : Infinity
       }
+    } else {
+      moved = false
+      quiet = before ?? Infinity
     }
     if (result) send(result, probed)
     // For what changed while the frame was being probed.

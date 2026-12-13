@@ -106,9 +106,10 @@ function atItsPlace(box, style, rect, flow) {
  * @param {CSSStyleDeclaration} box The style of the box that lays the content out: the parent's, or its
  *   ancestor's when the parent is `display: contents`.
  * @param {Flow} flow
+ * @param {Seen} seen
  * @returns {number}
  */
-function lowestContent(win, parent, box, flow) {
+function lowestContent(win, parent, box, flow, seen) {
   let lowest = -Infinity
   for (const node of shownChildren(parent, win.getComputedStyle(parent))) {
     if (node.nodeType === 3) {
@@ -119,6 +120,7 @@ function lowestContent(win, parent, box, flow) {
       const rect = range.getBoundingClientRect?.()
       if (rect && rect.height) {
         lowest = Math.max(lowest, rect.bottom)
+        seen.bottom = Math.max(seen.bottom, rect.bottom)
         flow.before = { bottom: rect.bottom, margin: 0 }
       }
       continue
@@ -129,7 +131,7 @@ function lowestContent(win, parent, box, flow) {
     // A fixed element is placed against the frame, so its position follows the frame's height.
     if (style.display === 'none' || style.position === 'fixed') continue
     if (style.display === 'contents') {
-      lowest = Math.max(lowest, lowestContent(win, element, box, flow))
+      lowest = Math.max(lowest, lowestContent(win, element, box, flow, seen))
       continue
     }
     const rect = element.getBoundingClientRect()
@@ -161,10 +163,14 @@ function lowestContent(win, parent, box, flow) {
         placed = true
       }
     }
+    // Whether anything inside this box was counted, without which the box is itself the content.
+    let holds = false
     // Content inside a clipping or scrolling box does not add to the page's height.
     if (!style.overflowY || style.overflowY === 'visible') {
       const inner = emptyFlow()
-      lowest = Math.max(lowest, lowestContent(win, element, style, inner))
+      const inside = lowestContent(win, element, style, inner, seen)
+      holds = inside > -Infinity
+      lowest = Math.max(lowest, inside)
       // The last child's bottom margin passes through a block with nothing below the child.
       if (
         placed &&
@@ -179,21 +185,33 @@ function lowestContent(win, parent, box, flow) {
         flow.before = { bottom: flow.before.bottom, margin: collapse(margin, inner.before.margin) }
       }
     }
+    if (!holds && (rect.width || rect.height)) seen.bottom = Math.max(seen.bottom, rect.bottom)
   }
   return lowest
 }
 
 /**
+ * How low the content itself reaches, leaving out the boxes around it: the text, and the boxes with nothing
+ * in them. A wrapper as tall as its frame hides from the height that what is inside it has shrunk, and this
+ * shows it.
+ *
+ * @typedef {{ bottom: number }} Seen
+ */
+
+/**
  * @param {Document} doc
+ * @param {Seen} [seen] Given the lowest content's bottom edge.
  * @returns {number} The content height in CSS pixels, or 0 when the document has nothing to measure.
  */
-export function measureHeight(doc) {
+export function measureHeight(doc, seen = { bottom: -Infinity }) {
   const win = doc.defaultView
   const root = doc.documentElement
   const body = doc.body
   if (!win || !root || !body) return 0
 
-  const content = lowestContent(win, body, win.getComputedStyle(body), emptyFlow())
+  seen.bottom = -Infinity
+  const content = lowestContent(win, body, win.getComputedStyle(body), emptyFlow(), seen)
+  seen.bottom += win.scrollY || 0
   if (content === -Infinity) return 0
 
   // Below the last content come the body's and the root's own bottom edges.

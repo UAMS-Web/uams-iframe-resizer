@@ -418,67 +418,70 @@ function j(e, t, n, r) {
 	let a = parseFloat(t.marginTop) || 0, o = i.collapses ? k(a, r.before.margin) : a + r.before.margin, s = r.before.bottom + o + i.gap;
 	return /^(both|left|inline-start)$/.test(t.clear) && (s = Math.max(s, r.left)), /^(both|right|inline-end)$/.test(t.clear) && (s = Math.max(s, r.right)), n.top >= s - 1 ? -1e400 : s + n.height + (parseFloat(t.marginBottom) || 0);
 }
-function M(e, t, n, r) {
-	let i = -1e400;
-	for (let a of E(t, e.getComputedStyle(t))) {
-		if (a.nodeType === 3) {
-			if (!a.textContent || !a.textContent.trim()) continue;
+function M(e, t, n, r, i) {
+	let a = -1e400;
+	for (let o of E(t, e.getComputedStyle(t))) {
+		if (o.nodeType === 3) {
+			if (!o.textContent || !o.textContent.trim()) continue;
 			let e = t.ownerDocument.createRange();
-			e.selectNodeContents(a);
+			e.selectNodeContents(o);
 			let n = e.getBoundingClientRect?.();
-			n && n.height && (i = Math.max(i, n.bottom), r.before = {
+			n && n.height && (a = Math.max(a, n.bottom), i.bottom = Math.max(i.bottom, n.bottom), r.before = {
 				bottom: n.bottom,
 				margin: 0
 			});
 			continue;
 		}
-		if (a.nodeType !== 1) continue;
-		let o = a, s = e.getComputedStyle(o);
-		if (s.display === "none" || s.position === "fixed") continue;
-		if (s.display === "contents") {
-			i = Math.max(i, M(e, o, n, r));
+		if (o.nodeType !== 1) continue;
+		let s = o, c = e.getComputedStyle(s);
+		if (c.display === "none" || c.position === "fixed") continue;
+		if (c.display === "contents") {
+			a = Math.max(a, M(e, s, n, r, i));
 			continue;
 		}
-		let c = o.getBoundingClientRect(), l = parseFloat(s.marginBottom) || 0, u = !!s.cssFloat && s.cssFloat !== "none", d = !u && s.position !== "absolute", f = !1;
-		if (c.width || c.height) {
-			let e = c.bottom;
-			if (i = Math.max(i, e + l), s.position === "sticky" && s.bottom === "0px") {
-				let t = j(n, s, c, r);
-				t > -1e400 && (i = Math.max(i, t), e = t - l);
+		let l = s.getBoundingClientRect(), u = parseFloat(c.marginBottom) || 0, d = !!c.cssFloat && c.cssFloat !== "none", f = !d && c.position !== "absolute", p = !1;
+		if (l.width || l.height) {
+			let e = l.bottom;
+			if (a = Math.max(a, e + u), c.position === "sticky" && c.bottom === "0px") {
+				let t = j(n, c, l, r);
+				t > -1e400 && (a = Math.max(a, t), e = t - u);
 			}
-			if (s.position === "relative" && (e -= parseFloat(s.top) || 0), u) {
-				let t = /right|inline-end/.test(s.cssFloat) ? "right" : "left";
-				r[t] = Math.max(r[t], e + l);
-			} else d && !c.height && A(n)?.collapses ? r.before ? r.before.margin = k(r.before.margin, parseFloat(s.marginTop) || 0, l) : r.before = {
+			if (c.position === "relative" && (e -= parseFloat(c.top) || 0), d) {
+				let t = /right|inline-end/.test(c.cssFloat) ? "right" : "left";
+				r[t] = Math.max(r[t], e + u);
+			} else f && !l.height && A(n)?.collapses ? r.before ? r.before.margin = k(r.before.margin, parseFloat(c.marginTop) || 0, u) : r.before = {
 				bottom: e,
 				margin: 0
-			} : d && (r.before = {
+			} : f && (r.before = {
 				bottom: e,
-				margin: l
-			}, f = !0);
+				margin: u
+			}, p = !0);
 		}
-		if (!s.overflowY || s.overflowY === "visible") {
-			let t = D();
-			i = Math.max(i, M(e, o, s, t)), f && r.before && t.before && /^(block|list-item|)$/.test(s.display) && O(o) && !parseFloat(s.paddingBottom) && !parseFloat(s.borderBottomWidth) && Math.abs(t.before.bottom - c.bottom) < 1 && (r.before = {
+		let m = !1;
+		if (!c.overflowY || c.overflowY === "visible") {
+			let t = D(), n = M(e, s, c, t, i);
+			m = n > -1e400, a = Math.max(a, n), p && r.before && t.before && /^(block|list-item|)$/.test(c.display) && O(s) && !parseFloat(c.paddingBottom) && !parseFloat(c.borderBottomWidth) && Math.abs(t.before.bottom - l.bottom) < 1 && (r.before = {
 				bottom: r.before.bottom,
-				margin: k(l, t.before.margin)
+				margin: k(u, t.before.margin)
 			});
 		}
+		!m && (l.width || l.height) && (i.bottom = Math.max(i.bottom, l.bottom));
 	}
-	return i;
+	return a;
 }
-function N(e) {
-	let t = e.defaultView, n = e.documentElement, r = e.body;
-	if (!t || !n || !r) return 0;
-	let i = M(t, r, t.getComputedStyle(r), D());
-	if (i === -1e400) return 0;
-	let a = 0;
-	for (let e of [r, n]) for (let n of [
+function N(e, t = { bottom: -1e400 }) {
+	let n = e.defaultView, r = e.documentElement, i = e.body;
+	if (!n || !r || !i) return 0;
+	t.bottom = -1e400;
+	let a = M(n, i, n.getComputedStyle(i), D(), t);
+	if (t.bottom += n.scrollY || 0, a === -1e400) return 0;
+	let o = 0;
+	for (let e of [i, r]) for (let t of [
 		"padding-bottom",
 		"border-bottom-width",
 		"margin-bottom"
-	]) a += T(t, e, n);
-	return Math.ceil(i + (t.scrollY || 0) + a);
+	]) o += T(n, e, t);
+	return Math.ceil(a + (n.scrollY || 0) + o);
 }
 // src/watch.js
 var P = 100, F = 3;
@@ -528,47 +531,46 @@ function L(e) {
 	return !t || e.compatMode === "BackCompat" || !(n.scrollWidth > n.clientWidth) ? 0 : Math.max(0, t.innerHeight - n.clientHeight);
 }
 function R(e, t, n, r) {
-	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0;
-	function f() {
-		let t = N(e);
+	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0, f, p = 0, m = !1, h = 1e400, g = !1, _ = { bottom: 0 };
+	function v() {
+		let t = N(e, _);
 		return t && t + L(e);
 	}
-	function p(e, t = !1) {
+	function y(e, t = !1) {
 		e && e !== l && Math.abs(i.innerHeight - e) > 1 && (c = {
 			height: e,
 			probed: t
 		}), l = e, n(e);
 	}
-	function m() {
+	function b() {
 		if (o) return;
-		let e = f();
+		let e = v();
 		if (!r || !e) return n(e);
 		let t = i.innerHeight, a = e > t + 1, l = `${e}:${t}`;
+		f !== void 0 && t >= p - 1 && _.bottom < f - 1 && (m = !0), f = _.bottom, p = t, (e < t - 1 || !s && e > t + 1) && (m = !1, h = 1e400);
+		let d = m && (s || !g) && _.bottom < h - 1;
 		if (c && Math.abs(t - c.height) <= 1) {
 			let { probed: t } = c;
 			if (c = void 0, a) {
-				t ? u = l : h(e);
+				t ? u = l : x(e);
 				return;
 			}
-		} else if (s && a) {
-			l !== u && h(e);
-			return;
 		}
-		p(e);
+		d ? x(e) : s && a ? l !== u && x(e) : s && c && e >= t - 1 || y(e);
 	}
-	async function h(e) {
-		let t = r, n = i.innerHeight, c = e, l = !1;
+	async function x(e) {
+		let t = r, n = i.innerHeight, c = e, p = !1;
 		o = !0;
 		try {
-			!s && await t("taller") && i.innerHeight - n >= 99 && (s = f() - e >= 98), s && (l = await t("start"), c = l ? f() : 0);
+			!s && await t("taller") && i.innerHeight - n >= 99 && (s = v() - e >= 98, g = !s), s && (p = await t("start"), c = p ? v() : 0);
 		} finally {
 			await t("back"), o = !1;
 		}
-		a || (s && (d = l ? 0 : d + 1, (l || d >= F) && (u = `${e}:${n}`, d = 0)), c && p(c, l), _());
+		a || (s ? (d = p ? 0 : d + 1, (p || d >= F) && (u = `${e}:${n}`, d = 0, m = !1, h = p && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (m = !1, h = f ?? 1e400), c && y(c, p), C());
 	}
-	let { stop: g, schedule: _ } = I(e, t, m);
-	return m(), () => {
-		a = !0, g();
+	let { stop: S, schedule: C } = I(e, t, b);
+	return b(), () => {
+		a = !0, S();
 	};
 }
 // src/same-origin.js

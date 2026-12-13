@@ -145,6 +145,42 @@ describe('content that shrinks inside a wrapper as tall as the frame (#40)', () 
     expect(page.probes).toEqual(['taller', 'back'])
   })
 
+  it('probes a page that does not follow its frame once, however its content moves about', async () => {
+    const own = (bottom) => Object.assign(() => 600, { bottom })
+    page = framed(own(590))
+    await page.settle()
+    for (const bottom of [400, 590, 300, 590, 200]) await page.change(own(bottom))
+    expect(page.probes).toEqual(['taller', 'back'])
+  })
+
+  it('does not probe a following page again for content that only moves about', async () => {
+    const carousel = (bottom) => Object.assign(inside(700, 0), { bottom })
+    page = framed(carousel(700))
+    await page.settle()
+    await page.change(carousel(650))
+    const probed = page.probes.length
+    for (const bottom of [700, 650, 700, 650]) await page.change(carousel(bottom))
+    expect(page.probes).toHaveLength(probed)
+    // A real shrink still reaches higher than that.
+    await page.change(inside(200, 0))
+    expect(page.view.innerHeight).toBe(200)
+  })
+
+  it('follows a shrink in a frame that was held at its tallest', async () => {
+    page = framed(inside(700, 0), { max: 600 })
+    await page.settle()
+    await page.change(inside(200, 0))
+    expect(page.view.innerHeight).toBe(200)
+  })
+
+  it('tries a shrink again when it could not be measured', async () => {
+    page = framed(inside(700, 8))
+    await page.settle()
+    page.failNext(1)
+    await page.change(inside(200, 8))
+    expect(page.view.innerHeight).toBe(216)
+  })
+
   it('does not probe a page whose content stays where it is', async () => {
     const own = () => Object.assign(() => 600, { bottom: 590 })
     page = framed(own())

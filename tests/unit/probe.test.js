@@ -48,7 +48,7 @@ function framed(content, { probing = true, max = 3000, startFails = 0, delay = 1
   }
   layout.height = () => content(view.innerHeight)
   // How low the content itself reaches, for a page that says.
-  layout.bottom = () => content.bottom ?? 0
+  layout.bottom = () => (typeof content.bottom === 'function' ? content.bottom(view.innerHeight) : (content.bottom ?? 0))
 
   const reports = []
   const probes = []
@@ -185,6 +185,20 @@ describe('content that shrinks inside a wrapper as tall as the frame (#40)', () 
     const probed = page.probes.length
     for (const bottom of [708, 650, 708, 650]) await page.change(carousel(bottom))
     expect(page.probes).toHaveLength(probed)
+  })
+
+  it('takes content moved by a shorter frame for no change of its own', async () => {
+    // Something empty that hangs from the bottom of the frame.
+    const hanging = (extra) => Object.assign(wrapper(extra), { bottom: (frame) => frame - 8 })
+    page = framed(hanging(0))
+    await page.settle()
+    await page.change(hanging(300))
+    const probed = page.probes.length
+    await page.change(hanging(0))
+    // Anything on the page that asks for one more measurement once the frame has arrived.
+    await page.change(hanging(0))
+    expect(page.view.innerHeight).toBe(400)
+    expect(page.probes.slice(probed)).toEqual(['start', 'back'])
   })
 
   it('tries a shrink again when it could not be measured', async () => {

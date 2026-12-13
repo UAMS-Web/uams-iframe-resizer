@@ -531,46 +531,46 @@ function L(e) {
 	return !t || e.compatMode === "BackCompat" || !(n.scrollWidth > n.clientWidth) ? 0 : Math.max(0, t.innerHeight - n.clientHeight);
 }
 function R(e, t, n, r) {
-	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0, f, p = !1, m = 1e400, h = !1, g = { bottom: 0 };
-	function _() {
-		let t = N(e, g);
+	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0, f, p = 0, m = !1, h = 1e400, g = !1, _ = { bottom: 0 };
+	function v() {
+		let t = N(e, _);
 		return t && t + L(e);
 	}
-	function v(e, t = !1) {
+	function y(e, t = !1) {
 		e && e !== l && Math.abs(i.innerHeight - e) > 1 && (c = {
 			height: e,
 			probed: t
 		}), l = e, n(e);
 	}
-	function y() {
+	function b() {
 		if (o) return;
-		let e = _();
+		let e = v();
 		if (!r || !e) return n(e);
 		let t = i.innerHeight, a = e > t + 1, l = `${e}:${t}`;
-		f !== void 0 && g.bottom < f - 1 && (p = !0), f = g.bottom, (e < t - 1 || !s && e > t + 1) && (p = !1, m = 1e400);
-		let d = p && (s || !h) && g.bottom < m - 1;
+		f !== void 0 && t >= p - 1 && _.bottom < f - 1 && (m = !0), f = _.bottom, p = t, (e < t - 1 || !s && e > t + 1) && (m = !1, h = 1e400);
+		let d = m && (s || !g) && _.bottom < h - 1;
 		if (c && Math.abs(t - c.height) <= 1) {
 			let { probed: t } = c;
 			if (c = void 0, a) {
-				t ? u = l : b(e);
+				t ? u = l : x(e);
 				return;
 			}
 		}
-		d ? b(e) : s && a ? l !== u && b(e) : s && c && e >= t - 1 || v(e);
+		d ? x(e) : s && a ? l !== u && x(e) : s && c && e >= t - 1 || y(e);
 	}
-	async function b(e) {
-		let t = r, n = i.innerHeight, c = e, g = !1;
+	async function x(e) {
+		let t = r, n = i.innerHeight, c = e, p = !1;
 		o = !0;
 		try {
-			!s && await t("taller") && i.innerHeight - n >= 99 && (s = _() - e >= 98, h = !s), s && (g = await t("start"), c = g ? _() : 0);
+			!s && await t("taller") && i.innerHeight - n >= 99 && (s = v() - e >= 98, g = !s), s && (p = await t("start"), c = p ? v() : 0);
 		} finally {
 			await t("back"), o = !1;
 		}
-		a || (s ? (d = g ? 0 : d + 1, (g || d >= F) && (u = `${e}:${n}`, d = 0, p = !1, m = g && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (p = !1, m = f ?? 1e400), c && v(c, g), S());
+		a || (s ? (d = p ? 0 : d + 1, (p || d >= F) && (u = `${e}:${n}`, d = 0, m = !1, h = p && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (m = !1, h = f ?? 1e400), c && y(c, p), C());
 	}
-	let { stop: x, schedule: S } = I(e, t, y);
-	return y(), () => {
-		a = !0, x();
+	let { stop: S, schedule: C } = I(e, t, b);
+	return b(), () => {
+		a = !0, S();
 	};
 }
 // src/same-origin.js

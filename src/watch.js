@@ -120,6 +120,8 @@ export function followHeight(doc, scheduler, report, probe) {
   let failed = 0
   /** @type {number | undefined} How low the content reached at the measurement before this one. */
   let before
+  /** The frame's height at that measurement. */
+  let beforeFrame = 0
   /** Whether the content has moved up with nothing yet to show what that did to the height it needs. */
   let moved = false
   /** How high the content has been found to reach with nothing to change for it. */
@@ -151,8 +153,10 @@ export function followHeight(doc, scheduler, report, probe) {
     const frame = view.innerHeight
     const over = height > frame + 1
     const key = `${height}:${frame}`
-    if (before !== undefined && seen.bottom < before - 1) moved = true
+    // A frame that got shorter moves what hangs from its bottom, which says nothing about the content.
+    if (before !== undefined && frame >= beforeFrame - 1 && seen.bottom < before - 1) moved = true
     before = seen.bottom
+    beforeFrame = frame
     // A wrapper as tall as the frame hides that what is inside it has moved up, and only a probe can then tell.
     // A shorter height says what the page needs. So does a taller one, unless the page grows with its frame,
     // where a margin around the wrapper makes it taller than the frame whatever is inside.

@@ -44,8 +44,10 @@ export function startChild(win, origins) {
   let stop = null
   /** @type {number | undefined} */
   let sent
-  /** @type {((height: number) => void) | null} Waiting for the parent's answer to a probe. */
+  /** @type {((height: number, to?: unknown) => void) | null} Waiting for the parent's answer to a probe. */
   let probed = null
+  /** @type {(() => void) | null} Ends the wait for a probe. */
+  let abandon = null
   let destroyed = false
 
   /**
@@ -66,7 +68,7 @@ export function startChild(win, origins) {
   function pause() {
     stop?.()
     stop = null
-    probed?.(-1)
+    abandon?.()
   }
 
   /**
@@ -85,12 +87,16 @@ export function startChild(win, origins) {
       /** @param {boolean} had */
       function finish(had) {
         probed = null
+        abandon = null
         win.clearTimeout(limit)
         win.clearTimeout(poll)
         done(had)
       }
-      probed = (height) => {
-        if (height < 0) return finish(false)
+      abandon = () => finish(false)
+      probed = (height, answered) => {
+        if (answered !== to) return
+        // Answered once.
+        probed = null
         // The frame's new height can reach this page after the message does.
         const wait = () => {
           if (Math.abs(win.innerHeight - height) <= 1) finish(true)
@@ -117,7 +123,7 @@ export function startChild(win, origins) {
     } else if (received.type === 'bye') {
       pause()
     } else if (received.type === 'probed') {
-      if (typeof received.height === 'number') probed?.(received.height)
+      if (typeof received.height === 'number') probed?.(received.height, received.to)
     }
   }
 

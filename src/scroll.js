@@ -1,21 +1,39 @@
 /**
- * Records the scroll position of everything around a frame, and returns a function that puts back what moved.
- * A frame made shorter for a measurement can move them.
+ * Keeps the scroll position of everything around a frame while the frame's height is changed for a
+ * measurement. A shorter frame can move them, and they are put back once there is room. A position that
+ * something else changed in between, such as the visitor scrolling, is the one kept.
  *
  * @param {Element} frame
  */
 export function holdScrolls(frame) {
-  /** @type {[Element, number, number][]} */
-  const found = []
+  /** @type {{ element: Element, wanted: number[], left: number[] }[]} */
+  const held = []
   /** @type {Element | null | undefined} */
   let element = frame
   while (element) {
     element = element.parentElement ?? /** @type {ShadowRoot} */ (element.getRootNode()).host
-    if (element) found.push([element, element.scrollTop, element.scrollLeft])
+    if (!element) break
+    const at = [element.scrollTop, element.scrollLeft]
+    held.push({ element, wanted: at, left: at })
   }
-  return function restore() {
-    for (const [each, top, left] of found) {
-      if (each.scrollTop !== top || each.scrollLeft !== left) each.scrollTo({ top, left, behavior: 'instant' })
-    }
+
+  return {
+    /** Call before a change, so that a position moved since the last one is kept. */
+    note() {
+      for (const each of held) {
+        const { scrollTop, scrollLeft } = each.element
+        if (scrollTop !== each.left[0] || scrollLeft !== each.left[1]) each.wanted = [scrollTop, scrollLeft]
+      }
+    },
+    /** Call after a change. */
+    restore() {
+      for (const each of held) {
+        const [top, left] = each.wanted
+        if (each.element.scrollTop !== top || each.element.scrollLeft !== left) {
+          each.element.scrollTo({ top, left, behavior: 'instant' })
+        }
+        each.left = [each.element.scrollTop, each.element.scrollLeft]
+      }
+    },
   }
 }

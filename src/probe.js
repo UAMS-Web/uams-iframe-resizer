@@ -21,10 +21,11 @@ export const PROBE_LIMIT = 2000
  * @param {HTMLIFrameElement} frame
  * @param {{ value: string, priority: string }} starting The frame's own inline height.
  * @param {() => number} extra What the frame's height holds besides its content.
+ * @param {number} maxHeight The tallest content height the frame may be given, which a probe keeps within.
  */
-export function createProbe(frame, starting, extra) {
+export function createProbe(frame, starting, extra, maxHeight) {
   const view = /** @type {Window} */ (frame.ownerDocument.defaultView)
-  /** @type {{ css: string, hadStyle: boolean, restoreScrolls: () => void } | null} */
+  /** @type {{ css: string, hadStyle: boolean, height: number, scrolls: ReturnType<typeof holdScrolls> } | null} */
   let held = null
   /** @type {number | undefined} */
   let timer
@@ -37,9 +38,10 @@ export function createProbe(frame, starting, extra) {
 
   function end() {
     if (!held) return
-    const { css, hadStyle, restoreScrolls } = held
+    const { css, hadStyle, scrolls } = held
     held = null
     view.clearTimeout(timer)
+    scrolls.note()
     // The whole text, so that shorthands holding custom properties survive. It is settled with transitions
     // still off, so that putting the height back does not animate.
     frame.style.cssText = css
@@ -47,7 +49,7 @@ export function createProbe(frame, starting, extra) {
     void frame.clientHeight
     frame.style.cssText = css
     if (!hadStyle) frame.removeAttribute('style')
-    restoreScrolls()
+    scrolls.restore()
   }
 
   return {
@@ -61,16 +63,24 @@ export function createProbe(frame, starting, extra) {
         end()
         return contentHeight()
       }
-      held ??= { css: frame.style.cssText, hadStyle: frame.hasAttribute('style'), restoreScrolls: holdScrolls(frame) }
-      view.clearTimeout(timer)
-      timer = view.setTimeout(end, PROBE_LIMIT)
-      const taller = to === 'taller' ? contentHeight() + PROBE_BY + extra() : 0
+      // Set once for a probe: asking again adds no height and no time, so a page cannot keep a frame tall.
+      if (!held) {
+        held = {
+          css: frame.style.cssText,
+          hadStyle: frame.hasAttribute('style'),
+          height: contentHeight(),
+          scrolls: holdScrolls(frame),
+        }
+        timer = view.setTimeout(end, PROBE_LIMIT)
+      }
+      held.scrolls.note()
+      const taller = to === 'taller' ? Math.min(held.height + PROBE_BY, Math.max(held.height, maxHeight)) + extra() : 0
       frame.style.setProperty('transition', 'none', 'important')
       if (taller) frame.style.setProperty('height', `${taller}px`)
       else if (starting.value) frame.style.setProperty('height', starting.value, starting.priority)
       else frame.style.removeProperty('height')
       const height = contentHeight()
-      held.restoreScrolls()
+      held.scrolls.restore()
       return height
     },
   }

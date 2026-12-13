@@ -33,7 +33,10 @@ var n = {
 			detach: () => s("bye"),
 			message(e) {
 				let n = t(e);
-				n && (n.type === "hello" ? s("hello") : n.type === "height" ? i(n.height) : n.type === "probe" ? (n.to === "taller" || n.to === "start" || n.to === "back") && s("probed", { height: o(n.to) }) : n.type === "bye" && a());
+				n && (n.type === "hello" ? s("hello") : n.type === "height" ? i(n.height) : n.type === "probe" ? (n.to === "taller" || n.to === "start" || n.to === "back") && s("probed", {
+					to: n.to,
+					height: o(n.to)
+				}) : n.type === "bye" && a());
 			}
 		};
 	}
@@ -120,44 +123,59 @@ function u(e) {
 // src/scroll.js
 function d(e) {
 	let t = [], n = e;
-	for (; n;) n = n.parentElement ?? n.getRootNode().host, n && t.push([
-		n,
-		n.scrollTop,
-		n.scrollLeft
-	]);
-	return function() {
-		for (let [e, n, r] of t) (e.scrollTop !== n || e.scrollLeft !== r) && e.scrollTo({
-			top: n,
-			left: r,
-			behavior: "instant"
+	for (; n && (n = n.parentElement ?? n.getRootNode().host, n);) {
+		let e = [n.scrollTop, n.scrollLeft];
+		t.push({
+			element: n,
+			wanted: e,
+			left: e
 		});
+	}
+	return {
+		note() {
+			for (let e of t) {
+				let { scrollTop: t, scrollLeft: n } = e.element;
+				(t !== e.left[0] || n !== e.left[1]) && (e.wanted = [t, n]);
+			}
+		},
+		restore() {
+			for (let e of t) {
+				let [t, n] = e.wanted;
+				(e.element.scrollTop !== t || e.element.scrollLeft !== n) && e.element.scrollTo({
+					top: t,
+					left: n,
+					behavior: "instant"
+				}), e.left = [e.element.scrollTop, e.element.scrollLeft];
+			}
+		}
 	};
 }
 var f = 2e3;
-function p(e, t, n) {
-	let r = e.ownerDocument.defaultView, i = null, a;
-	function o() {
-		let t = r.getComputedStyle(e);
+function p(e, t, n, r) {
+	let i = e.ownerDocument.defaultView, a = null, o;
+	function s() {
+		let t = i.getComputedStyle(e);
 		return e.clientHeight - (parseFloat(t.paddingTop) || 0) - (parseFloat(t.paddingBottom) || 0);
 	}
-	function s() {
-		if (!i) return;
-		let { css: t, hadStyle: n, restoreScrolls: o } = i;
-		i = null, r.clearTimeout(a), e.style.cssText = t, e.style.setProperty("transition", "none", "important"), e.clientHeight, e.style.cssText = t, n || e.removeAttribute("style"), o();
+	function c() {
+		if (!a) return;
+		let { css: t, hadStyle: n, scrolls: r } = a;
+		a = null, i.clearTimeout(o), r.note(), e.style.cssText = t, e.style.setProperty("transition", "none", "important"), e.clientHeight, e.style.cssText = t, n || e.removeAttribute("style"), r.restore();
 	}
 	return {
-		end: s,
-		to(c) {
-			if (c === "back") return s(), o();
-			i ?? (i = {
+		end: c,
+		to(l) {
+			if (l === "back") return c(), s();
+			a || (a = {
 				css: e.style.cssText,
 				hadStyle: e.hasAttribute("style"),
-				restoreScrolls: d(e)
-			}), r.clearTimeout(a), a = r.setTimeout(s, f);
-			let l = c === "taller" ? o() + 100 + n() : 0;
-			e.style.setProperty("transition", "none", "important"), l ? e.style.setProperty("height", `${l}px`) : t.value ? e.style.setProperty("height", t.value, t.priority) : e.style.removeProperty("height");
-			let u = o();
-			return i.restoreScrolls(), u;
+				height: s(),
+				scrolls: d(e)
+			}, o = i.setTimeout(c, f)), a.scrolls.note();
+			let u = l === "taller" ? Math.min(a.height + 100, Math.max(a.height, r)) + n() : 0;
+			e.style.setProperty("transition", "none", "important"), u ? e.style.setProperty("height", `${u}px`) : t.value ? e.style.setProperty("height", t.value, t.priority) : e.style.removeProperty("height");
+			let p = s();
+			return a.scrolls.restore(), p;
 		}
 	};
 }
@@ -196,7 +214,7 @@ function b(e, n, r) {
 	let b = e.style.getPropertyValue("height"), x = e.style.getPropertyPriority("height"), S = e.hasAttribute("style"), C = !1, w = p(e, {
 		value: b,
 		priority: x
-	}, () => v(e)), T = "pending", E = null, D, O = 0, k = !1;
+	}, () => v(e), f), T = "pending", E = null, D, O = 0, k = !1;
 	function A(t) {
 		if (t === T) return;
 		let n = T;
@@ -234,7 +252,7 @@ function b(e, n, r) {
 					k || t !== O || (j(), a.clearTimeout(D), A("answered"));
 				},
 				probe(e) {
-					return k || t !== O ? 0 : w.to(e);
+					return k || t !== O ? null : w.to(e);
 				}
 			});
 			if (k || t !== O) {
@@ -317,7 +335,7 @@ var w = {
 			t.style.setProperty("transition", "none", "important"), t.style.setProperty("min-height", "0px", "important");
 			for (let [n, r] of Object.entries(e)) t.style.setProperty(n, r);
 			let a = p();
-			return t.style.cssText = i, t.style.setProperty("transition", "none", "important"), t.clientHeight, t.style.cssText = i, r || t.removeAttribute("style"), n(), a;
+			return t.style.cssText = i, t.style.setProperty("transition", "none", "important"), t.clientHeight, t.style.cssText = i, r || t.removeAttribute("style"), n.restore(), a;
 		}
 		function h() {
 			return `${Math.ceil(r + v(t))}px`;
@@ -533,7 +551,7 @@ function L(e, t, n, r) {
 				return;
 			}
 		} else if (s && a) {
-			!c && l !== u && m(e);
+			l !== u && m(e);
 			return;
 		}
 		f(e);
@@ -542,11 +560,11 @@ function L(e, t, n, r) {
 		let t = r, n = i.innerHeight, c = e, l = !1;
 		o = !0;
 		try {
-			await t("taller") && i.innerHeight - n >= 99 && (s = d() - e >= 98, s && (l = await t("start"), c = l ? d() : 0));
+			await t("taller") && i.innerHeight - n >= 99 && (s = d() - e >= 98), s && (l = await t("start"), c = l ? d() : 0);
 		} finally {
 			await t("back"), o = !1;
 		}
-		a || (l && (u = `${e}:${n}`), c && f(c, l), g());
+		a || (s && (u = `${e}:${n}`), c && f(c, l), g());
 	}
 	let { stop: h, schedule: g } = F(e, t, p);
 	return p(), () => {
@@ -565,7 +583,7 @@ var R = {
 		} catch {
 			return null;
 		}
-		return { detach: L(a, i, n, async (e) => r(e) > 0) };
+		return { detach: L(a, i, n, async (e) => r(e) !== null) };
 	}
 }, z = "0.4.0";
 function B(e, t, r = {}) {

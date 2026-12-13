@@ -9,7 +9,7 @@ export const childProtocol = {
   attach({ frame, origin, size, answer, probe }) {
     /**
      * @param {'hello' | 'bye' | 'probed'} type
-     * @param {{ height?: number }} [fields]
+     * @param {{ height?: number | null, to?: import('./probe.js').ProbeTo }} [fields]
      */
     function send(type, fields) {
       const target = frame.contentWindow
@@ -38,7 +38,8 @@ export const childProtocol = {
         else if (sent.type === 'height') size(/** @type {number} */ (sent.height))
         else if (sent.type === 'probe') {
           if (sent.to === 'taller' || sent.to === 'start' || sent.to === 'back') {
-            send('probed', { height: probe(sent.to) })
+            // Which change this answers, so that a late answer is not taken for a later one's.
+            send('probed', { to: sent.to, height: probe(sent.to) })
           }
         }
         // The child was removed, so the height it last sent will not be kept up to date.

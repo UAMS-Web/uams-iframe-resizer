@@ -147,8 +147,7 @@ export function followHeight(doc, scheduler, report, probe) {
         return
       }
     } else if (follows && over) {
-      // Until the frame has what was asked, this page's height says nothing new.
-      if (!asked && key !== settled) check(height)
+      if (key !== settled) check(height)
       return
     }
     send(height)
@@ -162,19 +161,22 @@ export function followHeight(doc, scheduler, report, probe) {
     let probed = false
     probing = true
     try {
+      // A frame held at a height, by `maxHeight` or the host's styles, cannot be made taller. A page already
+      // known to follow it is still measured at the start.
       if ((await change('taller')) && view.innerHeight - frame >= PROBE_BY - 1) {
         follows = read() - height >= PROBE_BY - 2
-        if (follows) {
-          probed = await change('start')
-          result = probed ? read() : 0
-        }
+      }
+      if (follows) {
+        probed = await change('start')
+        result = probed ? read() : 0
       }
     } finally {
       await change('back')
       probing = false
     }
     if (stopped) return
-    if (probed) settled = `${height}:${frame}`
+    // Whatever came of it, the same height in the same frame is not probed again.
+    if (follows) settled = `${height}:${frame}`
     if (result) send(result, probed)
     // For what changed while the frame was being probed.
     schedule()

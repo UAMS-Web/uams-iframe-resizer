@@ -21,6 +21,6 @@ export const sameOrigin = {
       return null
     }
 
-    return { detach: followHeight(doc, view, size, async (to) => probe(to) > 0) }
+    return { detach: followHeight(doc, view, size, async (to) => probe(to) !== null) }
   },
 }

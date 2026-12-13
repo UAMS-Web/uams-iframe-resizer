@@ -89,7 +89,7 @@ export const nativeSizing = {
      * @param {Record<string, string>} styles
      */
     function trial(styles) {
-      const restoreScrolls = holdScrolls(frame)
+      const scrolls = holdScrolls(frame)
       const hadStyle = frame.hasAttribute('style')
       // The whole text, so that shorthands holding custom properties survive.
       const saved = frame.style.cssText
@@ -103,7 +103,7 @@ export const nativeSizing = {
       void frame.clientHeight
       frame.style.cssText = saved
       if (!hadStyle) frame.removeAttribute('style')
-      restoreScrolls()
+      scrolls.restore()
       return height
     }
 

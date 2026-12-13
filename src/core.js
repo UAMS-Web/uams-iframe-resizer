@@ -18,8 +18,9 @@ import { read } from './protocol.js'
  *   frame answered. Calls made after the source is detached are ignored.
  * @property {() => void} answer Marks the frame answered without setting a height, for a source that leaves
  *   the sizing to the browser. A height set earlier is taken off.
- * @property {(to: import('./probe.js').ProbeTo) => number} probe Changes the frame's height for a moment, for
- *   a source that measures the framed page, and returns the content height the frame has now.
+ * @property {(to: import('./probe.js').ProbeTo) => number | null} probe Changes the frame's height for a moment, for
+ *   a source that measures the framed page, and returns the content height the frame has now, or null once the
+ *   source is detached.
  */
 
 /**
@@ -145,7 +146,7 @@ export function createResizer(frame, origin, options) {
   const hadStyle = frame.hasAttribute('style')
   let applied = false
 
-  const probe = createProbe(frame, { value: startingHeight, priority: startingPriority }, () => boxExtra(frame))
+  const probe = createProbe(frame, { value: startingHeight, priority: startingPriority }, () => boxExtra(frame), maxHeight)
 
   /** @type {FrameState} */
   let state = 'pending'
@@ -220,7 +221,7 @@ export function createResizer(frame, origin, options) {
           setState('answered')
         },
         probe(to) {
-          return destroyed || mine !== cycle ? 0 : probe.to(to)
+          return destroyed || mine !== cycle ? null : probe.to(to)
         },
       })
       // A source may size the frame while attaching, and the host's callback may destroy the resizer then.

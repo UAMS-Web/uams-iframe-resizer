@@ -92,7 +92,7 @@ The form's own content security policy must allow the script (`script-src`). The
 
 ## A page that grows with its frame
 
-A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. Content added to such a page or taken from it is followed the same way.
+A page sized from the viewport, such as a `height: 100%` wrapper inside a body with a margin, gets taller each time its frame does. Both scripts look for this. When a frame has been given the height asked for and its content is still taller, the frame is made 100px taller for a moment, within `maxHeight`, and the page measured again. A page that grew by as much is then measured with the frame at its starting height, the one it had before the resizer touched it, and that figure is used. Content added to such a page or taken from it is followed the same way.
 
 | Point | Behavior |
 | --- | --- |
@@ -100,6 +100,7 @@ A page sized from the viewport, such as a `height: 100%` wrapper inside a body w
 | What a visitor sees | On the same origin, nothing: the frame is changed and put back before anything is painted. From another origin the frame's height can change on screen for a moment, for a page that is probed. |
 | A starting height taller than the page needs | Such a page keeps about that height, since it fills what it is given. Give the frame a starting height no taller than the form. |
 | A page sized only from the viewport, such as a full-height map | Settles near the starting height. |
+| A part sized from the viewport beside other content, such as a full-height banner above a form | The frame is given the starting height plus the other content. The banner then fills that frame, and what is below it scrolls inside. |
 | Not caught | A page that answers a resize later, such as a `resize` handler on a timer that sets a height from `innerHeight`. It climbs to `maxHeight`. Size such a page from its content, or set a lower `maxHeight`. |
 | An older script on one side | A child script or parent script from 0.4.0 or earlier probes nothing and behaves as before. |
 
@@ -272,7 +273,7 @@ Each message is an object sent with `postMessage`, carrying `ns: "uams-iframe-re
 | `bye` | child | The child was removed. The parent gives the frame its starting height back. |
 | `reveal` | child | The form's page asks for the frame's top to be shown. It carries nothing else, and a parent without `bringIntoView` ignores it. |
 | `probe` | child | Change the frame's height for a measurement: `to` is `taller` (100px more), `start` (the height before the resizer touched it) or `back` (the height before the probe). Sent only to a parent whose `hello` had `probe: true`. |
-| `probed` | parent | The answer to `probe`: `height` is the content height the frame now has. The child waits until its page has that height. A frame left without `back` is put back after 2s. |
+| `probed` | parent | The answer to `probe`: `to` repeats the request's, and `height` is the content height the frame now has. The child waits until its page has that height. A frame left without `back` is put back after 2s. |
 
 ## Pinning a version
 

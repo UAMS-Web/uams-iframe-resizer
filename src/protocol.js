@@ -13,7 +13,7 @@ export const PROTOCOL_VERSION = 1
 
 /**
  * @param {MessageType} type
- * @param {{ height?: number, probe?: boolean, to?: import('./probe.js').ProbeTo }} [fields]
+ * @param {{ height?: number | null, probe?: boolean, to?: import('./probe.js').ProbeTo }} [fields]
  */
 export function message(type, fields) {
   return { ns: NAMESPACE, v: PROTOCOL_VERSION, type, ...fields }

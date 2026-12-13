@@ -17,6 +17,8 @@
 /.agents/ export-ignore
 /.cursor/ export-ignore
 /AGENTS.md export-ignore
+/cspell.json export-ignore
+/project-words.txt export-ignore
 /CONTRIBUTING.md export-ignore
 /src/ export-ignore
 /tests/ export-ignore

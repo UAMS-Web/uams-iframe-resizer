@@ -4,6 +4,9 @@ import { PROBE_BY } from './probe.js'
 /** Milliseconds to wait for an animation frame before going ahead without one. */
 const FRAME_WAIT = 100
 
+/** Milliseconds without a further change of size before one inside the page is measured. */
+const QUIET = 100
+
 /** How many times a probe that could not be finished is tried again for the same height. */
 const PROBE_TRIES = 3
 
@@ -25,6 +28,8 @@ export function watchSize(doc, scheduler, changed) {
   let queued
   /** @type {number | undefined} */
   let fallback
+  /** @type {number | undefined} */
+  let settling
 
   function cancel() {
     if (queued === undefined) return
@@ -44,19 +49,29 @@ export function watchSize(doc, scheduler, changed) {
     fallback = scheduler.setTimeout(run, FRAME_WAIT)
   }
 
-  // The size of every element is watched, not only the page's: under a full-height body the page's boxes keep
-  // their size while something inside them grows, such as by a `:hover` rule or in a shadow root.
   const resizeObserver = win.ResizeObserver ? new win.ResizeObserver(schedule) : null
+  if (doc.documentElement) resizeObserver?.observe(doc.documentElement)
+  if (doc.body) resizeObserver?.observe(doc.body)
+
+  // The size of every element is watched as well: under a full-height body the page's boxes keep their size
+  // while something inside them grows, such as by a `:hover` rule or in a shadow root. Such a change is
+  // measured once sizes have stopped changing, so that a transition is not measured, or probed, at each of
+  // its steps.
+  function settle() {
+    scheduler.clearTimeout(settling)
+    settling = scheduler.setTimeout(schedule, QUIET)
+  }
+  const contentObserver = win.ResizeObserver ? new win.ResizeObserver(settle) : null
 
   /**
    * @param {Node} node
    * @param {'observe' | 'unobserve'} method Applied to the node and to every element in it.
    */
   function sizes(node, method) {
-    if (!resizeObserver || node.nodeType !== 1) return
+    if (!contentObserver || node.nodeType !== 1) return
     const element = /** @type {Element} */ (node)
-    resizeObserver[method](element)
-    for (const each of element.getElementsByTagName('*')) resizeObserver[method](each)
+    contentObserver[method](element)
+    for (const each of element.getElementsByTagName('*')) contentObserver[method](each)
   }
   if (doc.documentElement) sizes(doc.documentElement, 'observe')
 
@@ -85,6 +100,8 @@ export function watchSize(doc, scheduler, changed) {
     stopped = true
     cancel()
     resizeObserver?.disconnect()
+    contentObserver?.disconnect()
+    scheduler.clearTimeout(settling)
     mutationObserver.disconnect()
     for (const type of events) doc.removeEventListener(type, schedule, true)
     win.removeEventListener('resize', schedule)

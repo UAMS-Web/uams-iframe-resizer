@@ -484,40 +484,45 @@ function N(e, t = { bottom: -1e400 }) {
 	return Math.ceil(a + (n.scrollY || 0) + o);
 }
 // src/watch.js
-var P = 100, F = 3;
-function I(e, t, n) {
-	let r = e.defaultView, i = !1, a, o;
-	function s() {
+var P = 100, F = 100, I = 3;
+function L(e, t, n) {
+	let r = e.defaultView, i = !1, a, o, s;
+	function c() {
 		a !== void 0 && (t.cancelAnimationFrame(a), t.clearTimeout(o), a = void 0);
 	}
-	function c() {
-		s(), i || n();
-	}
 	function l() {
-		i || a !== void 0 || (a = t.requestAnimationFrame(c), o = t.setTimeout(c, P));
+		c(), i || n();
 	}
-	let u = r.ResizeObserver ? new r.ResizeObserver(l) : null;
-	function d(e, t) {
-		if (!u || e.nodeType !== 1) return;
+	function u() {
+		i || a !== void 0 || (a = t.requestAnimationFrame(l), o = t.setTimeout(l, P));
+	}
+	let d = r.ResizeObserver ? new r.ResizeObserver(u) : null;
+	e.documentElement && d?.observe(e.documentElement), e.body && d?.observe(e.body);
+	function f() {
+		t.clearTimeout(s), s = t.setTimeout(u, F);
+	}
+	let p = r.ResizeObserver ? new r.ResizeObserver(f) : null;
+	function m(e, t) {
+		if (!p || e.nodeType !== 1) return;
 		let n = e;
-		u[t](n);
-		for (let e of n.getElementsByTagName("*")) u[t](e);
+		p[t](n);
+		for (let e of n.getElementsByTagName("*")) p[t](e);
 	}
-	e.documentElement && d(e.documentElement, "observe");
-	let f = new r.MutationObserver((e) => {
+	e.documentElement && m(e.documentElement, "observe");
+	let h = new r.MutationObserver((e) => {
 		for (let t of e) {
-			for (let e of t.removedNodes) e.isConnected || d(e, "unobserve");
-			for (let e of t.addedNodes) e.isConnected && d(e, "observe");
+			for (let e of t.removedNodes) e.isConnected || m(e, "unobserve");
+			for (let e of t.addedNodes) e.isConnected && m(e, "observe");
 		}
-		l();
+		u();
 	});
-	f.observe(e.documentElement, {
+	h.observe(e.documentElement, {
 		attributes: !0,
 		characterData: !0,
 		childList: !0,
 		subtree: !0
 	});
-	let p = [
+	let g = [
 		"load",
 		"transitionend",
 		"animationend",
@@ -526,27 +531,27 @@ function I(e, t, n) {
 		"focusin",
 		"focusout"
 	];
-	for (let t of p) e.addEventListener(t, l, !0);
-	r.addEventListener("resize", l), e.fonts?.addEventListener?.("loadingdone", l);
-	function m() {
-		i = !0, s(), u?.disconnect(), f.disconnect();
-		for (let t of p) e.removeEventListener(t, l, !0);
-		r.removeEventListener("resize", l), e.fonts?.removeEventListener?.("loadingdone", l);
+	for (let t of g) e.addEventListener(t, u, !0);
+	r.addEventListener("resize", u), e.fonts?.addEventListener?.("loadingdone", u);
+	function _() {
+		i = !0, c(), d?.disconnect(), p?.disconnect(), t.clearTimeout(s), h.disconnect();
+		for (let t of g) e.removeEventListener(t, u, !0);
+		r.removeEventListener("resize", u), e.fonts?.removeEventListener?.("loadingdone", u);
 	}
 	return {
-		stop: m,
-		schedule: l
+		stop: _,
+		schedule: u
 	};
 }
-function L(e) {
+function R(e) {
 	let t = e.defaultView, n = e.documentElement;
 	return !t || e.compatMode === "BackCompat" || !(n.scrollWidth > n.clientWidth) ? 0 : Math.max(0, t.innerHeight - n.clientHeight);
 }
-function R(e, t, n, r) {
+function z(e, t, n, r) {
 	let i = e.defaultView, a = !1, o = !1, s = !1, c, l, u, d = 0, f, p = 0, m = !1, h = 1e400, g = !1, _ = { bottom: 0 };
 	function v() {
 		let t = N(e, _);
-		return t && t + L(e);
+		return t && t + R(e);
 	}
 	function y(e, t = !1) {
 		e && e !== l && Math.abs(i.innerHeight - e) > 1 && (c = {
@@ -578,15 +583,15 @@ function R(e, t, n, r) {
 		} finally {
 			await t("back"), o = !1;
 		}
-		a || (s ? (d = p ? 0 : d + 1, (p || d >= F) && (u = `${e}:${n}`, d = 0, m = !1, h = p && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (m = !1, h = f ?? 1e400), c && y(c, p), C());
+		a || (s ? (d = p ? 0 : d + 1, (p || d >= I) && (u = `${e}:${n}`, d = 0, m = !1, h = p && (c === l || Math.abs(c - n) <= 1) ? f ?? 1e400 : 1e400)) : (m = !1, h = f ?? 1e400), c && y(c, p), C());
 	}
-	let { stop: S, schedule: C } = I(e, t, b);
+	let { stop: S, schedule: C } = L(e, t, b);
 	return b(), () => {
 		a = !0, S();
 	};
 }
 // src/same-origin.js
-var z = {
+var B = {
 	name: "same-origin",
 	attach({ frame: e, origin: t, size: n, probe: r }) {
 		let i = e.ownerDocument.defaultView;
@@ -597,14 +602,14 @@ var z = {
 		} catch {
 			return null;
 		}
-		return { detach: R(a, i, n, async (e) => r(e) !== null) };
+		return { detach: z(a, i, n, async (e) => r(e) !== null) };
 	}
-}, B = "0.4.0";
-function V(e, t, r = {}) {
-	let i = r.sources ?? [z, r.nativeSizing ? w : n];
+}, V = "0.4.0";
+function H(e, t, r = {}) {
+	let i = r.sources ?? [B, r.nativeSizing ? w : n];
 	return b(e, t, {
 		...r,
 		sources: i
 	});
 }
-export { h as DEFAULT_MAX_HEIGHT, m as DEFAULT_TIMEOUT, n as childProtocol, w as nativeSizing, V as resize, z as sameOrigin, B as version };
+export { h as DEFAULT_MAX_HEIGHT, m as DEFAULT_TIMEOUT, n as childProtocol, w as nativeSizing, H as resize, B as sameOrigin, V as version };

@@ -7,22 +7,23 @@ function watching(html) {
   const doc = document.implementation.createHTMLDocument()
   doc.body.innerHTML = html
   const observed = new Set()
-  let resized
+  /** @type {(() => void)[]} The page's observer first, then the one over every element. */
+  const callbacks = []
   const changed = vi.fn()
   const view = {
     MutationObserver: window.MutationObserver,
     ResizeObserver: class {
       constructor(callback) {
-        resized = callback
+        this.observed = callbacks.push(callback) === 1 ? new Set() : observed
       }
       observe(element) {
-        observed.add(element)
+        this.observed.add(element)
       }
       unobserve(element) {
-        observed.delete(element)
+        this.observed.delete(element)
       }
       disconnect() {
-        observed.clear()
+        this.observed.clear()
       }
     },
     addEventListener() {},
@@ -36,7 +37,7 @@ function watching(html) {
     clearTimeout,
   }
   const watch = watchSize(doc, scheduler, changed)
-  return { doc, observed, changed, watch, resize: () => resized() }
+  return { doc, observed, changed, watch, resize: (which) => callbacks[which]() }
 }
 const turn = () => new Promise((done) => setTimeout(done, 5))
 const everything = (doc) => new Set([doc.documentElement, ...doc.documentElement.getElementsByTagName('*')])
@@ -74,16 +75,31 @@ describe('the elements whose size is watched', () => {
     expect(page.observed.has(moved)).toBe(true)
   })
 
-  it('report a change of size, and nothing after stopping', async () => {
+  it('have a change of size reported once it stops, and the page at once', async () => {
+    vi.useFakeTimers()
     page = watching('<div></div>')
-    page.resize()
-    await turn()
+    page.resize(0)
+    vi.advanceTimersByTime(1)
     expect(page.changed).toHaveBeenCalledTimes(1)
+    // A transition: an element changes size at every frame, for longer than the wait.
+    for (let i = 0; i < 20; i += 1) {
+      page.resize(1)
+      vi.advanceTimersByTime(16)
+    }
+    expect(page.changed).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(150)
+    expect(page.changed).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+
+  it('report nothing after stopping, even a change still waiting', async () => {
+    page = watching('<div></div>')
+    page.resize(1)
     page.watch.stop()
     expect(page.observed.size).toBe(0)
     page.doc.body.append(page.doc.createElement('p'))
-    await turn()
+    await new Promise((done) => setTimeout(done, 150))
     expect(page.observed.size).toBe(0)
-    expect(page.changed).toHaveBeenCalledTimes(1)
+    expect(page.changed).not.toHaveBeenCalled()
   })
 })

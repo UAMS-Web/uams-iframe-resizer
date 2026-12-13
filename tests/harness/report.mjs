@@ -94,7 +94,7 @@ ${table(['Run', 'Stages', 'Shift by stage', 'Top by step', 'Resizer states'], ru
 
 ## Scrollbars and full-height bodies
 
-The cases of #23, in a frame 400px wide that starts 150px tall, by the resizer on the same origin and by the child script from another. The `full-height` runs are required to be sized, and the rest are recorded. "Rendered heights" is each new height the frame was rendered at during the stage, and "page width" the width the page had for its content at the end, which is under 400 where a scrollbar takes room. \`rule\` adds a style rule that shows 300px, and \`shadow\` adds 300px inside a shadow root; neither changes a node or attribute of the page. \`touch\` then changes an attribute.
+The cases of #23, in a frame 400px wide that starts 150px tall, by the resizer on the same origin and by the child script from another. The \`full-height\` runs are required to be sized, and the rest are recorded. "Rendered heights" is each new height the frame was rendered at during the stage, and "page width" the width the page had for its content at the end, which is under 400 where a scrollbar takes room. \`rule\` adds a style rule that shows 300px, and \`shadow\` adds 300px inside a shadow root; neither changes a node or attribute of the page. \`touch\` then changes an attribute.
 
 ${table(['Run', 'Stage', 'Needed', 'Rendered heights', 'Height', 'Page width', 'Verdict'], cases)}
 
